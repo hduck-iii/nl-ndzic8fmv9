@@ -1,0 +1,750 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NL 여행</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="NL 여행">
+<meta name="theme-color" content="#f4f2ee">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+/* One phone column: live dashboard on 홈, timeline on 일정, map-ish lists on 주변, reference on 정보 */
+:root {
+  --bg: #f4f2ee;
+  --surface: #ffffff;
+  --surface-2: #f0ede8;
+  --ink: #18213d;
+  --sub: #646b80;
+  --faint: #a2a6b4;
+  --line: #e4e0d9;
+  --accent: #f26a1b;          /* Dutch orange */
+  --accent-soft: #fde8da;
+  --blue: #21468b;            /* flag blue */
+  --blue-soft: #e3e9f6;
+  --ok: #1d8f5f;
+  --warn: #c9461f;
+  --scrim: rgba(16, 20, 36, .45);
+  --font: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f121b; --surface: #181c28; --surface-2: #202533; --ink: #eef0f6; --sub: #a0a6b8; --faint: #687087;
+    --line: #2b3142; --accent: #ff8340; --accent-soft: #3b2417; --blue: #8fb0f0; --blue-soft: #1f2a44; --ok: #43c48c; --warn: #ff7a55;
+    --scrim: rgba(0,0,0,.6); color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; min-height: 100%; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 15px; line-height: 1.5; -webkit-font-smoothing: antialiased;
+  padding-top: env(safe-area-inset-top); }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+input, textarea, select { font: inherit; color: var(--ink); }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+.num { font-variant-numeric: tabular-nums; }
+svg.i { width: var(--s, 20px); height: var(--s, 20px); fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+[hidden] { display: none !important; }
+
+#app { max-width: 520px; margin: 0 auto; padding: 0 max(16px, env(safe-area-inset-right)) calc(92px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+.top { display: flex; align-items: center; gap: 8px; min-height: 56px; }
+.top h1 { flex: 1; margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -.02em; }
+.flag { display: inline-grid; grid-template-rows: repeat(3, 1fr); width: 22px; height: 16px; border-radius: 3px; overflow: hidden; vertical-align: 2px; margin-right: 6px; box-shadow: 0 0 0 1px var(--line); }
+.flag i:nth-child(1) { background: #ae1c28; } .flag i:nth-child(2) { background: #fff; } .flag i:nth-child(3) { background: #21468b; }
+.iconbtn { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; }
+.iconbtn:active { background: var(--line); }
+
+.stack { display: grid; gap: 12px; }
+.card { background: var(--surface); border-radius: 18px; padding: 16px; }
+.card-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.card-h h2 { margin: 0; font-size: 15px; font-weight: 700; }
+.label { font-size: 11.5px; font-weight: 700; letter-spacing: .06em; color: var(--sub); text-transform: uppercase; }
+.muted { color: var(--sub); }
+.small { font-size: 13px; }
+.tiny { font-size: 12px; }
+.link { color: var(--accent); font-weight: 700; font-size: 13px; }
+
+/* clocks */
+.clocks { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.clock { background: var(--surface); border-radius: 18px; padding: 14px; display: grid; gap: 2px; min-width: 0; }
+.clock .t { font-size: 32px; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; }
+.clock .d { font-size: 13px; color: var(--sub); }
+.clock.here { background: var(--blue); color: #fff; }
+.clock.here .d, .clock.here .label { color: rgba(255,255,255,.78); }
+.where { display: flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* weather */
+.wx { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; }
+.wx-ic { width: 58px; height: 58px; border-radius: 16px; background: var(--blue-soft); color: var(--blue); display: grid; place-items: center; }
+.wx-t { font-size: 30px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
+.hours { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(48px, 1fr); gap: 4px; margin-top: 12px; overflow-x: auto; }
+.hours div { text-align: center; font-size: 12px; color: var(--sub); display: grid; gap: 2px; padding: 6px 0; border-radius: 10px; background: var(--surface-2); }
+.hours b { color: var(--ink); font-size: 14px; }
+.hours .rain { color: var(--blue); font-weight: 700; }
+
+/* next / items */
+.next { border: 2px solid var(--accent); }
+.item { display: grid; grid-template-columns: 52px 1fr auto; gap: 12px; align-items: center; width: 100%; text-align: left; padding: 12px 0; }
+.item + .item { border-top: 1px solid var(--line); }
+.item .time { font-family: var(--mono); font-weight: 700; font-size: 14px; }
+.item .ttl { font-weight: 700; line-height: 1.35; }
+.item .sub { font-size: 12.5px; color: var(--sub); display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.item.past { opacity: .5; }
+.pill { display: inline-flex; align-items: center; gap: 3px; font-size: 11.5px; font-weight: 700; border-radius: 999px; padding: 1px 8px; background: var(--surface-2); color: var(--sub); }
+.pill.or { background: var(--accent-soft); color: var(--accent); }
+.pill.bl { background: var(--blue-soft); color: var(--blue); }
+.daybar { display: flex; justify-content: space-between; align-items: baseline; padding: 18px 2px 6px; }
+.daybar b { font-size: 16px; }
+.daybar.today b { color: var(--accent); }
+
+/* fx */
+.fx-rate { font-size: 26px; font-weight: 800; letter-spacing: -.02em; }
+.calc { display: grid; gap: 10px; margin-top: 12px; }
+.amount { display: flex; align-items: center; gap: 8px; background: var(--surface-2); border-radius: 14px; padding: 0 14px; height: 56px; }
+.amount span { font-size: 22px; font-weight: 800; color: var(--sub); }
+.amount input { flex: 1; min-width: 0; border: 0; background: none; font-size: 26px; font-weight: 800; outline: none; }
+.result { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.result .won { font-size: 28px; font-weight: 800; color: var(--accent); letter-spacing: -.02em; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; background: var(--surface); }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.breakdown { font-size: 12.5px; color: var(--sub); display: grid; gap: 2px; }
+.breakdown div { display: flex; justify-content: space-between; }
+
+/* apps */
+.apps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 6px; }
+.app { display: grid; justify-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; text-align: center; line-height: 1.25; }
+.app .ai { width: 54px; height: 54px; border-radius: 15px; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 15px; letter-spacing: -.02em; }
+
+/* buttons */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 46px; padding: 0 16px; border-radius: 13px; font-weight: 700; text-decoration: none; }
+.btn-p { background: var(--accent); color: #fff; }
+.btn-b { background: var(--blue); color: #fff; }
+.btn-l { background: var(--surface-2); }
+.btn-sm { height: 36px; padding: 0 12px; border-radius: 10px; font-size: 13px; }
+.btn-w { width: 100%; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.danger { color: var(--warn); }
+
+/* travel time */
+.modes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.mode { background: var(--surface-2); border-radius: 12px; padding: 10px 4px; text-align: center; display: grid; gap: 2px; justify-items: center; }
+.mode b { font-size: 16px; }
+.mode span { font-size: 11.5px; color: var(--sub); }
+
+/* nearby */
+.place { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; padding: 12px 0; width: 100%; text-align: left; }
+.place + .place { border-top: 1px solid var(--line); }
+.place .nm { font-weight: 700; }
+.place .ds { font-family: var(--mono); font-size: 13px; color: var(--sub); text-align: right; }
+
+/* tips */
+.tip { padding: 12px 0; }
+.tip + .tip { border-top: 1px solid var(--line); }
+.tip b { display: block; margin-bottom: 2px; }
+.tel { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 0; }
+.tel + .tel { border-top: 1px solid var(--line); }
+.tel a { font-family: var(--mono); font-weight: 700; color: var(--blue); text-decoration: none; white-space: nowrap; }
+
+/* forms */
+.field { display: grid; gap: 6px; }
+.field > span { font-size: 13px; font-weight: 600; color: var(--sub); }
+.inp { width: 100%; height: 46px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); padding: 0 12px; font-size: 16px; }
+textarea.inp { height: auto; min-height: 84px; padding: 10px 12px; line-height: 1.5; }
+.inp:focus { outline: none; border-color: var(--accent); }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.files { display: grid; gap: 8px; }
+.file { display: flex; align-items: center; gap: 10px; background: var(--surface-2); border-radius: 12px; padding: 10px 12px; }
+.file .fn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.ficon { width: 36px; height: 36px; border-radius: 9px; background: var(--warn); color: #fff; display: grid; place-items: center; font-size: 10.5px; font-weight: 800; flex: none; }
+.conf { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--blue-soft); border-radius: 12px; padding: 10px 12px; }
+.conf b { font-family: var(--mono); font-size: 17px; color: var(--blue); overflow-wrap: anywhere; }
+.empty { text-align: center; padding: 24px 10px; display: grid; gap: 8px; justify-items: center; }
+
+/* tab bar */
+.tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--surface); border-top: 1px solid var(--line);
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.tabbar > div { max-width: 520px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); }
+.tabbar button { display: grid; justify-items: center; gap: 2px; padding: 9px 0 8px; font-size: 11px; font-weight: 700; color: var(--faint); }
+.tabbar button[aria-current="page"] { color: var(--ink); }
+.tabbar button[aria-current="page"] svg { color: var(--accent); }
+
+/* sheet */
+.scrim { position: fixed; inset: 0; background: var(--scrim); z-index: 40; }
+.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; max-width: 520px; margin: 0 auto; background: var(--bg); border-radius: 22px 22px 0 0;
+  max-height: 92vh; display: flex; flex-direction: column; animation: up .22s cubic-bezier(.2,.8,.2,1); }
+.sheet-h { display: flex; align-items: center; gap: 8px; padding: 12px 12px 6px 18px; }
+.sheet-h h2 { flex: 1; margin: 0; font-size: 18px; line-height: 1.3; }
+.sheet-b { overflow-y: auto; display: grid; gap: 12px; padding: 4px 16px calc(20px + env(safe-area-inset-bottom)); -webkit-overflow-scrolling: touch; }
+@keyframes up { from { transform: translateY(40px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sheet { animation: none; } }
+.toast { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: var(--bg);
+  padding: 10px 16px; border-radius: 12px; font-size: 14px; font-weight: 600; z-index: 60; max-width: calc(100% - 32px); }
+.viewer { position: fixed; inset: 0; z-index: 70; background: var(--bg); display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); }
+.viewer-h { display: flex; align-items: center; gap: 8px; padding: 6px 12px; }
+.viewer-h b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.viewer-b { flex: 1; width: 100%; border: 0; background: #fff; overflow: auto; padding-bottom: env(safe-area-inset-bottom); }
+.viewer-b img { width: 100%; display: block; }
+.status { font-size: 12px; color: var(--faint); }
+.results { display: grid; }
+.results button { text-align: left; padding: 10px 2px; border-top: 1px solid var(--line); }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="sheet"></div>
+<div id="toast"></div>
+<div id="viewer"></div>
+
+<script>
+/* ================= static data ================= */
+const DEFAULT_LOC = { lat: 52.3791, lng: 4.9003, label: "암스테르담 중앙역 (기본 위치)" };
+const NL_TZ = "Europe/Amsterdam";
+
+// 앱 바로가기: scheme이 있으면 앱을 먼저 열고, 설치 안 돼 있으면 앱스토어로
+const APPS = {
+  gmaps:   { name: "구글 지도", bg: "#1a73e8", txt: "G", scheme: "comgooglemaps://", store: "https://apps.apple.com/app/id585027354" },
+  amaps:   { name: "애플 지도", bg: "#34a853", txt: "", web: "https://maps.apple.com/" },
+  ns:      { name: "NS 기차", bg: "#ffc917", fg: "#003082", txt: "NS", web: "https://www.ns.nl/en/journeyplanner", store: "https://apps.apple.com/app/id370362301" },
+  n9292:   { name: "9292", bg: "#e30613", txt: "9292", web: "https://9292.nl/en", store: "https://apps.apple.com/app/id556557690" },
+  uber:    { name: "Uber", bg: "#000000", txt: "Uber", scheme: "uber://", store: "https://apps.apple.com/app/id368677368" },
+  bolt:    { name: "Bolt", bg: "#34d186", txt: "Bolt", web: "https://bolt.eu/", store: "https://apps.apple.com/app/id675033630" },
+  booking: { name: "Booking", bg: "#003580", txt: "B.", scheme: "booking://", store: "https://apps.apple.com/app/id367003839" },
+  klm:     { name: "KLM", bg: "#00a1de", txt: "KLM", web: "https://www.klm.com/" },
+  ovpay:   { name: "OVpay", bg: "#2a2a6c", txt: "OV", web: "https://www.ovpay.nl/en" },
+  papago:  { name: "파파고", bg: "#03c75a", txt: "P", search: "파파고" },
+  wallet:  { name: "지갑", bg: "#1c1c1e", txt: "", scheme: "shoebox://" },
+  anne:    { name: "안네 프랑크", bg: "#6b4f3a", txt: "AF", web: "https://www.annefrank.org/en/museum/tickets/" },
+};
+const HOME_APPS = ["gmaps", "ns", "n9292", "ovpay", "uber", "bolt", "booking", "klm"];
+
+const CATS = {
+  sight: "관광", museum: "박물관", food: "식사", cafe: "카페", stay: "숙소", train: "기차", flight: "항공", move: "이동", shop: "쇼핑", etc: "기타",
+};
+
+// 조사한 추천 장소 (좌표는 대략)
+const PICKS = [
+  ["국립미술관 (Rijksmuseum)", "암스테르담", 52.3600, 4.8852, "렘브란트 ‘야경’. 시간 지정 온라인 예매 권장"],
+  ["반 고흐 미술관", "암스테르담", 52.3584, 4.8811, "시간 지정 티켓만 판매. 미리 예매 필수"],
+  ["안네 프랑크의 집", "암스테르담", 52.3752, 4.8840, "매주 화 10시(현지) 6주 뒤 티켓 오픈, 성인 €16.50. 온라인 전용"],
+  ["담 광장 · 왕궁", "암스테르담", 52.3731, 4.8926, "구시가 중심. 왕궁 내부 관람 가능"],
+  ["요르단 · 9 스트라트여스", "암스테르담", 52.3720, 4.8840, "운하 골목 산책과 작은 상점"],
+  ["폰덜파크", "암스테르담", 52.3580, 4.8686, "미술관 광장 바로 옆 큰 공원"],
+  ["베헤인호프 (Begijnhof)", "암스테르담", 52.3693, 4.8901, "조용한 안뜰. 오전 방문 추천"],
+  ["A'DAM 룩아웃", "암스테르담", 52.3842, 4.9020, "중앙역 뒤 무료 페리로 3분, 전망대"],
+  ["알버트 카위프 시장", "암스테르담", 52.3557, 4.8946, "스트룹와플·하링. 일요일 휴무"],
+  ["푸드할렌", "암스테르담", 52.3667, 4.8698, "실내 푸드코트, 비 오는 날 좋음"],
+  ["NEMO 과학관", "암스테르담", 52.3741, 4.9123, "옥상 테라스는 무료"],
+  ["잔세스칸스 풍차마을", "잔담", 52.4740, 4.8180, "중앙역에서 기차+도보 약 40분"],
+  ["하를럼 그로터 마르크트", "하를럼", 52.3812, 4.6368, "기차 15분. 반나절 코스"],
+  ["위트레흐트 돔 타워", "위트레흐트", 52.0907, 5.1213, "가이드 투어로만 등반"],
+  ["마크트할 · 큐브하우스", "로테르담", 51.9200, 4.4872, "아치형 시장과 정육면체 집"],
+  ["에라스뮈스 다리", "로테르담", 51.9093, 4.4868, "야경 명소"],
+  ["마우리츠하위스", "헤이그", 52.0804, 4.3143, "‘진주 귀걸이를 한 소녀’"],
+  ["델프트 마르크트 광장", "델프트", 52.0115, 4.3593, "델프트 블루 도자기"],
+  ["킨데르데이크 풍차", "킨데르데이크", 51.8838, 4.6390, "로테르담에서 워터버스"],
+  ["히트호른", "히트호른", 52.7390, 6.0770, "운하 마을. 대중교통 2시간+"],
+  ["큐켄호프", "리세", 52.2697, 4.5465, "튤립 공원 — 3월 말~5월 중순만 개장"],
+];
+
+const TIPS = [
+  ["대중교통은 OVpay", "트램·버스·메트로·기차 모두 컨택리스 카드나 애플페이로 탈 때와 내릴 때 둘 다 단말기에 대요. 탈 때와 내릴 때 같은 카드(같은 폰)를 써야 해요. 체크아웃을 잊으면 최대 요금이 빠져요."],
+  ["기차는 NS 앱", "열차 시간·플랫폼 변경은 NS 앱이 가장 빨라요. 1등석 칸(노란 1 표시)에 앉지 않도록 주의."],
+  ["결제는 카드, 현지 통화로", "대부분 카드 결제(‘pinnen’). 단말기가 원화 결제를 물으면 EUR를 고르세요 — 원화 결제(DCC)는 수수료가 더 붙어요."],
+  ["빨간 길은 자전거 도로", "인도와 헷갈리기 쉬워요. 자전거 벨 소리가 나면 바로 비켜주세요."],
+  ["박물관은 미리 예매", "안네 프랑크의 집은 매주 화요일 10시(현지)에 6주 뒤 티켓이 열려요. 반 고흐 미술관도 시간 지정 티켓만 팔아요."],
+  ["팁", "필수는 아니에요. 서비스가 좋았다면 5~10% 정도."],
+  ["12월 날씨", "해가 16시 반쯤 지고 비가 잦아요. 방수 겉옷과 일정 여유를 챙기세요."],
+];
+const TELS = [
+  ["긴급 (경찰·소방·구급)", "112"],
+  ["주네덜란드 대한민국 대사관 (근무시간)", "+31-70-740-0200"],
+  ["대사관 사건사고 긴급 (근무시간 외)", "+31-64-264-8412"],
+  ["영사콜센터 (24시간)", "+82-2-3210-0404"],
+];
+
+const FEES = [
+  { k: "travel", label: "트래블카드", pct: 0, note: "환전해 둔 외화로 결제, 수수료 없음" },
+  { k: "card", label: "일반 카드", pct: 1.5, note: "브랜드·해외이용 수수료 약 1.2~1.5%" },
+  { k: "card2", label: "카드+환율차", pct: 2.5, note: "카드사 적용 환율 차이까지 넉넉히" },
+  { k: "custom", label: "직접 입력", pct: null },
+];
+
+/* ================= utils ================= */
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const uid = (p) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const won = (n) => "₩" + Math.round(n).toLocaleString("ko-KR");
+const eur = (n) => "€" + Number(n).toLocaleString("ko-KR", { maximumFractionDigits: 2 });
+const WD = ["일", "월", "화", "수", "목", "금", "토"];
+function parts(tz, d = new Date()) {
+  const o = {};
+  new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", weekday: "short", hourCycle: "h23" })
+    .formatToParts(d).forEach((p) => (o[p.type] = p.value));
+  return o; // year month day hour minute weekday
+}
+const wdKo = { Sun: "일", Mon: "월", Tue: "화", Wed: "수", Thu: "목", Fri: "금", Sat: "토" };
+const dateKo = (p) => `${+p.month}월 ${+p.day}일 (${wdKo[p.weekday]})`;
+const nowIn = (tz) => { const p = parts(tz); return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}`, p }; };
+const dlabel = (s) => { const [y, m, d] = s.split("-").map(Number); const w = new Date(y, m - 1, d).getDay(); return `${m}월 ${d}일 (${WD[w]})`; };
+function hav(a, b) { const R = 6371, t = Math.PI / 180; const h = Math.sin((b.lat - a.lat) * t / 2) ** 2 + Math.cos(a.lat * t) * Math.cos(b.lat * t) * Math.sin((b.lng - a.lng) * t / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); }
+const km = (k) => k < 1 ? `${Math.round(k * 1000)}m` : `${k.toFixed(k < 10 ? 1 : 0)}km`;
+const mins = (m) => m < 60 ? `${Math.round(m)}분` : `${Math.floor(m / 60)}시간 ${Math.round(m % 60)}분`;
+async function getJSON(url, opts = {}, ms = 9000) {
+  const c = new AbortController(); const t = setTimeout(() => c.abort(), ms);
+  try { const r = await fetch(url, { ...opts, signal: c.signal }); if (!r.ok) throw new Error(r.status); return await r.json(); } finally { clearTimeout(t); }
+}
+const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+const IC = {
+  home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
+  list: "M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01",
+  near: "M12 21s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12zM12 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
+  info: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v6M12 7.5h.01",
+  plus: "M12 5v14M5 12h14",
+  x: "M6 6l12 12M18 6 6 18",
+  loc: "M12 2v3M12 19v3M2 12h3M19 12h3M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10z",
+  refresh: "M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6",
+  walk: "M13 4.5a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM10 21l2-6 3 3v3M9 12l2-4 4 3 3 1M11 8l-3 1-2 4",
+  bike: "M5.5 18a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM18.5 18a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM5.5 14.5 9 8h5l4.5 6.5M12 14.5 9 8M14 5h3",
+  car: "M5 16h14M6 16v2M18 16v2M4 16v-4l2-5h12l2 5v4M4 12h16",
+  tram: "M7 3h10a2 2 0 0 1 2 2v10a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V5a2 2 0 0 1 2-2zM5 11h14M9 21l1-3M15 21l-1-3M9 15h.01M15 15h.01",
+  file: "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5",
+  copy: "M9 9h10v10H9zM5 15V5h10",
+  edit: "M4 20h4L19 9l-4-4L4 16z",
+  trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
+  route: "M6 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6 15V9a4 4 0 0 1 4-4h2M18 9v6a4 4 0 0 1-4 4h-2",
+  sun: "M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1.5v2M12 20.5v2M1.5 12h2M20.5 12h2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M4.6 19.4 6 18M18 6l1.4-1.4",
+  cloud: "M7 18a4 4 0 0 1-.5-7.97A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z",
+  rain: "M7 15a4 4 0 0 1-.5-7.97A6 6 0 0 1 18 6a4.5 4.5 0 0 1-.5 9zM8 18l-1 3M12 18l-1 3M16 18l-1 3",
+  snow: "M7 14a4 4 0 0 1-.5-7.97A6 6 0 0 1 18 5a4.5 4.5 0 0 1-.5 9zM8 18h.01M12 20h.01M16 18h.01M10 22h.01M14 22h.01",
+  fog: "M4 9h16M3 13h18M5 17h14",
+  storm: "M7 14a4 4 0 0 1-.5-7.97A6 6 0 0 1 18 5a4.5 4.5 0 0 1-.5 9zM12 14l-2 4h4l-2 4",
+  wind: "M3 8h11a3 3 0 1 0-3-3M3 16h15a3 3 0 1 1-3 3M3 12h7",
+};
+const ic = (n, s = 20) => `<svg class="i" style="--s:${s}px" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
+const WMO = (c) => c === 0 ? ["맑음", "sun"] : c <= 2 ? ["구름 조금", "cloud"] : c === 3 ? ["흐림", "cloud"] : c <= 48 ? ["안개", "fog"] : c <= 57 ? ["이슬비", "rain"] : c <= 67 ? ["비", "rain"] : c <= 77 ? ["눈", "snow"] : c <= 82 ? ["소나기", "rain"] : c <= 86 ? ["눈", "snow"] : ["뇌우", "storm"];
+
+/* ================= state ================= */
+const S = {
+  items: lsGet("nl-items", []),
+  tab: "home",
+  loc: { ...DEFAULT_LOC, ok: false },
+  locState: "위치 확인 중…",
+  tz: NL_TZ,
+  wx: null, wxErr: "",
+  fx: lsGet("nl-fx", null), fxErr: "",
+  calc: lsGet("nl-calc", { amt: "", fee: "card", custom: 2, fixed: 0 }),
+  near: { cat: "picks", list: null, loading: false, err: "" },
+  sheet: null,
+  routes: {},
+};
+const saveItems = () => { S.items.sort((a, b) => (a.date + (a.time || "99")).localeCompare(b.date + (b.time || "99"))); lsSet("nl-items", S.items); };
+
+/* ================= files (IndexedDB, 이 기기에만 저장) ================= */
+const DB = {
+  db: null,
+  open() { return this.db ? Promise.resolve(this.db) : new Promise((res, rej) => { const r = indexedDB.open("nl-files", 1); r.onupgradeneeded = () => r.result.createObjectStore("f", { keyPath: "id" }); r.onsuccess = () => res(this.db = r.result); r.onerror = () => rej(r.error); }); },
+  async tx(mode, fn) { const db = await this.open(); return new Promise((res, rej) => { const t = db.transaction("f", mode); const s = t.objectStore("f"); const out = fn(s); t.oncomplete = () => res(out && out.result); t.onerror = () => rej(t.error); }); },
+  put(rec) { return this.tx("readwrite", (s) => s.put(rec)); },
+  get(id) { return this.tx("readonly", (s) => s.get(id)); },
+  del(id) { return this.tx("readwrite", (s) => s.delete(id)); },
+};
+
+/* ================= live data ================= */
+function locate(manual) {
+  if (!navigator.geolocation) { S.locState = "이 기기는 위치를 지원하지 않아요"; afterLocate(); return; }
+  S.locState = "위치 확인 중…"; if (manual) render();
+  navigator.geolocation.getCurrentPosition((p) => {
+    S.loc = { lat: p.coords.latitude, lng: p.coords.longitude, ok: true, label: "현재 위치" };
+    S.locState = ""; S.routes = {}; afterLocate(); reverseGeo();
+  }, (e) => {
+    S.locState = e.code === 1 ? "위치 권한이 꺼져 있어요 · 암스테르담 기준" : "위치를 못 찾았어요 · 암스테르담 기준";
+    afterLocate();
+  }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
+}
+function afterLocate() { loadWeather(); if (S.tab === "near" && S.near.cat !== "picks") loadNearby(); render(); }
+async function reverseGeo() {
+  try {
+    const j = await getJSON(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${S.loc.lat}&longitude=${S.loc.lng}&localityLanguage=ko`);
+    const name = [j.locality || j.city, j.countryName].filter(Boolean).join(", ");
+    if (name) { S.loc.label = name; render(); }
+  } catch {}
+}
+async function loadWeather() {
+  try {
+    const u = `https://api.open-meteo.com/v1/forecast?latitude=${S.loc.lat.toFixed(4)}&longitude=${S.loc.lng.toFixed(4)}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,precipitation,relative_humidity_2m&hourly=temperature_2m,precipitation_probability,weather_code&daily=temperature_2m_max,temperature_2m_min,sunset,sunrise&timezone=auto&forecast_days=2&wind_speed_unit=ms`;
+    const j = await getJSON(u);
+    S.wx = j; S.tz = j.timezone || NL_TZ; S.wxErr = "";
+  } catch { S.wxErr = "날씨를 불러오지 못했어요. 연결을 확인하고 새로고침해 주세요."; }
+  render();
+}
+async function loadFX() {
+  const tries = [
+    async () => { const j = await getJSON("https://api.frankfurter.dev/v1/latest?base=EUR&symbols=KRW"); return { rate: j.rates.KRW, at: j.date, src: "유럽중앙은행 기준" }; },
+    async () => { const j = await getJSON("https://open.er-api.com/v6/latest/EUR"); return { rate: j.rates.KRW, at: (j.time_last_update_utc || "").slice(5, 16), src: "ExchangeRate-API" }; },
+  ];
+  for (const f of tries) {
+    try { const r = await f(); if (r.rate) { S.fx = { ...r, fetched: Date.now() }; lsSet("nl-fx", S.fx); S.fxErr = ""; render(); return; } } catch {}
+  }
+  S.fxErr = S.fx ? "최신 환율을 못 불러와 마지막 값을 보여줘요" : "환율을 불러오지 못했어요";
+  render();
+}
+async function route(item) {
+  const key = item.id + "|" + S.loc.lat.toFixed(3) + "," + S.loc.lng.toFixed(3);
+  if (S.routes[key]) return S.routes[key];
+  const a = `${S.loc.lng},${S.loc.lat}`, b = `${item.lng},${item.lat}`;
+  const one = async (prof) => { try { const j = await getJSON(`https://routing.openstreetmap.de/routed-${prof}/route/v1/driving/${a};${b}?overview=false`, {}, 10000); const r = j.routes && j.routes[0]; return r ? { min: r.duration / 60, km: r.distance / 1000 } : null; } catch { return null; } };
+  const [foot, bike, car] = await Promise.all([one("foot"), one("bike"), one("car")]);
+  const d = hav(S.loc, item);
+  const res = { foot, bike, car, straight: d, transit: d < 1.2 ? null : 8 + d * 2.6 };
+  S.routes[key] = res; return res;
+}
+async function loadNearby() {
+  const cat = S.near.cat; if (cat === "picks") return;
+  const Q = {
+    sight: `nwr["tourism"~"attraction|museum|viewpoint|gallery"]["name"](around:R);nwr["historic"~"monument|building|castle|church"]["name"](around:R);`,
+    food: `nwr["amenity"~"restaurant|fast_food"]["name"](around:R);`,
+    cafe: `nwr["amenity"="cafe"]["name"](around:R);`,
+    mart: `nwr["shop"~"supermarket|convenience"]["name"](around:R);`,
+    pharm: `nwr["amenity"="pharmacy"](around:R);nwr["healthcare"="pharmacy"](around:R);`,
+    wc: `nwr["amenity"="toilets"](around:R);`,
+  }[cat];
+  const R = `${cat === "sight" ? 1500 : 900},${S.loc.lat},${S.loc.lng}`;
+  const q = `[out:json][timeout:20];(${Q.replaceAll("R)", R + ")")});out center 80;`;
+  S.near.loading = true; S.near.err = ""; render();
+  try {
+    let j = null;
+    for (const ep of ["https://overpass-api.de/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]) {
+      try { j = await getJSON(ep, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" } }, 20000); if (j && j.elements) break; } catch {}
+    }
+    if (!j || !j.elements) throw 0;
+    const seen = new Set();
+    S.near.list = j.elements.map((e) => {
+      const lat = e.lat ?? e.center?.lat, lng = e.lon ?? e.center?.lon, t = e.tags || {};
+      return { name: t["name:ko"] || t.name || (cat === "wc" ? "공중 화장실" : cat === "pharm" ? "약국" : ""), lat, lng,
+        kind: t.cuisine ? t.cuisine.replaceAll(";", ", ").replaceAll("_", " ") : t.tourism || t.historic || t.shop || t.amenity || "",
+        hours: t.opening_hours || "", fee: t.fee, d: hav(S.loc, { lat, lng }) };
+    }).filter((p) => p.lat && p.name && !seen.has(p.name + p.lat.toFixed(4)) && seen.add(p.name + p.lat.toFixed(4))).sort((a, b) => a.d - b.d).slice(0, 40);
+  } catch { S.near.err = "주변 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요."; S.near.list = []; }
+  S.near.loading = false; render();
+}
+
+/* ================= links ================= */
+const gDir = (it, mode = "transit") => `https://www.google.com/maps/dir/?api=1${S.loc.ok ? `&origin=${S.loc.lat},${S.loc.lng}` : ""}&destination=${it.lat != null ? `${it.lat},${it.lng}` : encodeURIComponent(it.place || it.title)}&travelmode=${mode}`;
+const aDir = (it, flg = "r") => `https://maps.apple.com/?${S.loc.ok ? `saddr=${S.loc.lat},${S.loc.lng}&` : ""}daddr=${it.lat != null ? `${it.lat},${it.lng}` : encodeURIComponent(it.place || it.title)}&dirflg=${flg}`;
+function openApp(k) {
+  const a = APPS[k]; if (!a) return;
+  if (a.search) { location.href = "itms-apps://search.itunes.apple.com/WebObjects/MZSearch.woa/wa/search?media=software&term=" + encodeURIComponent(a.search); return; }
+  if (a.scheme) {
+    const t = Date.now();
+    location.href = a.scheme;
+    setTimeout(() => { if (document.visibilityState === "visible" && Date.now() - t < 2500 && (a.store || a.web)) location.href = a.store || a.web; }, 1500);
+    return;
+  }
+  location.href = a.web;
+}
+
+/* ================= render ================= */
+function render() {
+  const v = S.tab === "home" ? vHome() : S.tab === "plan" ? vPlan() : S.tab === "near" ? vNear() : vInfo();
+  $("#app").innerHTML = v + tabbar();
+  tick();
+}
+function tabbar() {
+  const b = (k, i, l) => `<button data-act="tab" data-k="${k}" ${S.tab === k ? 'aria-current="page"' : ""}>${ic(i, 23)}<span>${l}</span></button>`;
+  return `<nav class="tabbar"><div>${b("home", "home", "홈")}${b("plan", "list", "일정")}${b("near", "near", "주변")}${b("info", "info", "정보")}</div></nav>`;
+}
+function tick() {
+  const k = parts("Asia/Seoul"), h = parts(S.tz);
+  const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+  set("kst-t", `${k.hour}:${k.minute}`); set("kst-d", dateKo(k));
+  set("loc-t", `${h.hour}:${h.minute}`); set("loc-d", dateKo(h));
+  const diff = Math.round((Date.parse(`${k.year}-${k.month}-${k.day}T${k.hour}:${k.minute}`) - Date.parse(`${h.year}-${h.month}-${h.day}T${h.hour}:${h.minute}`)) / 36e5);
+  set("tzdiff", diff ? `한국이 ${diff}시간 빨라요` : "한국과 같은 시간");
+}
+setInterval(tick, 5000);
+
+function nextItem() {
+  const n = nowIn(NL_TZ), key = n.date + " " + n.time;
+  return S.items.find((i) => (i.date + " " + (i.time || "23:59")) >= key);
+}
+function itemRow(it, past) {
+  const app = it.app && APPS[it.app];
+  return `<button class="item ${past ? "past" : ""}" data-act="detail" data-id="${esc(it.id)}">
+    <span class="time num">${esc(it.time || "--:--")}</span>
+    <span style="min-width:0"><span class="ttl">${esc(it.title)}</span><br><span class="sub"><span class="pill">${CATS[it.cat] || "기타"}</span>${it.place ? `<span>${esc(it.place)}</span>` : ""}${(it.files || []).length ? `<span class="pill or">${ic("file", 12)}티켓 ${it.files.length}</span>` : ""}${it.conf ? `<span class="pill bl">예약번호</span>` : ""}</span></span>
+    ${S.loc.ok && it.lat != null ? `<span class="tiny muted num">${km(hav(S.loc, it))}</span>` : `<span></span>`}
+  </button>`;
+}
+
+function vHome() {
+  const wx = S.wx, c = wx && wx.current;
+  let wxHTML;
+  if (c) {
+    const [txt, icn] = WMO(c.weather_code);
+    const idx = wx.hourly.time.findIndex((t) => t >= c.time.slice(0, 13));
+    const hrs = wx.hourly.time.slice(Math.max(0, idx), Math.max(0, idx) + 8).map((t, i) => {
+      const j = Math.max(0, idx) + i; const pr = wx.hourly.precipitation_probability[j];
+      return `<div><span>${t.slice(11, 13)}시</span>${ic(WMO(wx.hourly.weather_code[j])[1], 18)}<b class="num">${Math.round(wx.hourly.temperature_2m[j])}°</b><span class="num ${pr >= 40 ? "rain" : ""}">${pr ?? 0}%</span></div>`;
+    }).join("");
+    const d = wx.daily;
+    wxHTML = `<div class="wx"><div class="wx-ic">${ic(icn, 34)}</div>
+      <div><div class="wx-t num">${Math.round(c.temperature_2m)}° <span style="font-size:17px;font-weight:700">${txt}</span></div>
+      <div class="small muted num">체감 ${Math.round(c.apparent_temperature)}° · 최고 ${Math.round(d.temperature_2m_max[0])}° 최저 ${Math.round(d.temperature_2m_min[0])}° · 바람 ${c.wind_speed_10m.toFixed(0)}m/s · 일몰 ${d.sunset[0].slice(11)}</div></div></div>
+      <div class="hours">${hrs}</div><div class="tiny muted" style="margin-top:6px">시간대별 강수확률 · Open-Meteo</div>`;
+  } else wxHTML = `<div class="muted small">${esc(S.wxErr || "날씨 불러오는 중…")}</div>`;
+
+  const nx = nextItem();
+  const nextHTML = nx ? `<section class="card next"><div class="card-h"><h2>다음 일정</h2><span class="tiny muted">${dlabel(nx.date)}</span></div>
+      ${itemRow(nx)}
+      <div class="row2" style="margin-top:6px"><a class="btn btn-p btn-sm" href="${gDir(nx)}" target="_blank" rel="noopener">${ic("route", 16)}구글 길찾기</a><button class="btn btn-l btn-sm" data-act="detail" data-id="${esc(nx.id)}">이동 시간·티켓</button></div></section>`
+    : `<section class="card empty"><b>등록된 일정이 없어요</b><div class="small muted">일정 탭에서 날짜·장소·e티켓을 추가하세요.</div><button class="btn btn-p btn-sm" data-act="add">${ic("plus", 16)}일정 추가</button></section>`;
+
+  return `<header class="top"><h1><span class="flag"><i></i><i></i><i></i></span>NL 여행</h1><button class="iconbtn" data-act="refresh" aria-label="새로고침">${ic("refresh", 22)}</button></header>
+  <div class="stack">
+    <div class="clocks">
+      <div class="clock"><span class="label">한국</span><span class="t num" id="kst-t">--:--</span><span class="d" id="kst-d"></span></div>
+      <div class="clock here"><span class="where">${ic("loc", 14)}${esc(S.loc.ok ? S.loc.label : "네덜란드")}</span><span class="t num" id="loc-t">--:--</span><span class="d" id="loc-d"></span></div>
+    </div>
+    <div class="tiny muted" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:2px 10px;padding:0 4px"><span id="tzdiff"></span><span>${esc(S.locState)}</span></div>
+    <section class="card">${wxHTML}</section>
+    ${nextHTML}
+    ${fxCard()}
+    <section class="card"><div class="card-h"><h2>앱 바로가기</h2><span class="tiny muted">없으면 앱스토어로</span></div>
+      <div class="apps">${HOME_APPS.map(appBtn).join("")}</div></section>
+  </div>`;
+}
+function appBtn(k) { const a = APPS[k]; return `<button class="app" data-act="app" data-k="${k}"><span class="ai" style="background:${a.bg};${a.fg ? "color:" + a.fg : ""}">${a.txt || ic(k === "amaps" ? "near" : "file", 24)}</span>${esc(a.name)}</button>`; }
+
+function fxCard() {
+  const fx = S.fx, c = S.calc;
+  const fee = FEES.find((f) => f.k === c.fee) || FEES[1];
+  const pct = fee.pct == null ? Number(c.custom) || 0 : fee.pct;
+  const amt = Number(String(c.amt).replace(",", ".")) || 0;
+  const base = fx ? amt * fx.rate : 0, feeW = base * pct / 100, fixed = Number(c.fixed) || 0, total = base + feeW + (amt ? fixed : 0);
+  return `<section class="card"><div class="card-h"><h2>환율 · 실결제 금액</h2><button class="link" data-act="fx">새로고침</button></div>
+    ${fx ? `<div class="fx-rate num">1€ = ${won(fx.rate).replace("₩", "")}<span style="font-size:15px">원</span></div><div class="tiny muted">${esc(fx.src)} · ${esc(fx.at)}${S.fxErr ? " · " + esc(S.fxErr) : ""}</div>` : `<div class="muted small">${esc(S.fxErr || "환율 불러오는 중…")}</div>`}
+    <div class="calc">
+      <label class="amount"><span>€</span><input id="amt" inputmode="decimal" placeholder="금액 입력" value="${esc(c.amt)}" data-in="amt" aria-label="유로 금액"></label>
+      <div class="chips">${FEES.map((f) => `<button class="chip" data-act="fee" data-k="${f.k}" aria-pressed="${c.fee === f.k}">${f.label}${f.pct != null ? ` ${f.pct}%` : ""}</button>`).join("")}</div>
+      ${c.fee === "custom" ? `<div class="grid2"><label class="field"><span>수수료 %</span><input class="inp num" inputmode="decimal" data-in="custom" value="${esc(c.custom)}"></label><label class="field"><span>건당 고정 수수료 (원)</span><input class="inp num" inputmode="numeric" data-in="fixed" value="${esc(c.fixed)}"></label></div>` : `<div class="tiny muted">${esc(fee.note)}</div>`}
+      <div class="result"><span class="small muted">실제 결제 예상</span><span class="won num" id="won">${won(total)}</span></div>
+      <div class="breakdown num" id="bd"><div><span>환율 적용</span><span>${won(base)}</span></div><div><span>수수료 ${pct}%</span><span>+${won(feeW)}</span></div>${fixed ? `<div><span>고정 수수료</span><span>+${won(amt ? fixed : 0)}</span></div>` : ""}</div>
+    </div></section>`;
+}
+
+function vPlan() {
+  const n = nowIn(NL_TZ), key = n.date + " " + n.time;
+  const days = [...new Set(S.items.map((i) => i.date))];
+  return `<header class="top"><h1>내 일정</h1><button class="iconbtn" data-act="add" aria-label="일정 추가">${ic("plus", 24)}</button></header>
+  ${days.length ? days.map((d, k) => `<div class="daybar ${d === n.date ? "today" : ""}"><b>DAY ${k + 1} · ${dlabel(d)}</b>${d === n.date ? `<span class="pill or">오늘</span>` : ""}</div>
+     <section class="card" style="padding:4px 16px">${S.items.filter((i) => i.date === d).map((i) => itemRow(i, (i.date + " " + (i.time || "23:59")) < key)).join("")}</section>`).join("")
+    : `<section class="card empty" style="margin-top:8px"><b>아직 일정이 없어요</b><div class="small muted">비행기, 기차, 숙소, 박물관 예약을 하나씩 넣고 e티켓 PDF를 붙여두면 현장에서 바로 꺼내 볼 수 있어요.</div><button class="btn btn-p btn-sm" data-act="add">${ic("plus", 16)}첫 일정 추가</button></section>`}
+  <div style="height:12px"></div>
+  ${days.length ? `<button class="btn btn-l btn-w" data-act="add">${ic("plus", 18)}일정 추가</button>` : ""}`;
+}
+
+function vNear() {
+  const cats = [["picks", "추천"], ["sight", "볼거리"], ["food", "맛집"], ["cafe", "카페"], ["mart", "마트"], ["pharm", "약국"], ["wc", "화장실"]];
+  let list = "";
+  if (S.near.cat === "picks") {
+    list = PICKS.map((p) => ({ name: p[0], city: p[1], lat: p[2], lng: p[3], note: p[4], d: hav(S.loc, { lat: p[2], lng: p[3] }) })).sort((a, b) => a.d - b.d)
+      .map((p) => `<a class="place" href="${gDir(p, p.d < 1.5 ? "walking" : "transit")}" target="_blank" rel="noopener"><span><span class="nm">${esc(p.name)}</span><br><span class="small muted">${esc(p.city)} · ${esc(p.note)}</span></span><span class="ds num">${km(p.d)}</span></a>`).join("");
+  } else if (S.near.loading) list = `<div class="muted small" style="padding:16px 0">주변을 찾는 중…</div>`;
+  else if (S.near.err) list = `<div class="muted small" style="padding:16px 0">${esc(S.near.err)}</div>`;
+  else if (S.near.list && !S.near.list.length) list = `<div class="muted small" style="padding:16px 0">근처에서 찾지 못했어요.</div>`;
+  else if (S.near.list) list = S.near.list.map((p) => `<a class="place" href="${gDir(p, p.d < 1.5 ? "walking" : "transit")}" target="_blank" rel="noopener"><span><span class="nm">${esc(p.name)}</span><br><span class="small muted">${esc(p.kind)}${p.hours ? " · " + esc(p.hours) : ""}${p.fee === "yes" ? " · 유료" : ""}</span></span><span class="ds num">${km(p.d)}<br><span class="tiny">도보 ${mins(p.d / 4.5 * 60 * 1.25)}</span></span></a>`).join("");
+  return `<header class="top"><h1>주변</h1><button class="iconbtn" data-act="relocate" aria-label="위치 다시 찾기">${ic("loc", 22)}</button></header>
+    <div class="small muted" style="margin-bottom:10px">${ic("near", 14)} ${esc(S.loc.ok ? S.loc.label : S.locState || DEFAULT_LOC.label)} 기준</div>
+    <div class="chips" style="margin-bottom:12px">${cats.map(([k, l]) => `<button class="chip" data-act="near" data-k="${k}" aria-pressed="${S.near.cat === k}">${l}</button>`).join("")}</div>
+    <section class="card" style="padding:4px 16px">${list}</section>
+    <p class="tiny muted">${S.near.cat === "picks" ? "여행 전에 조사한 추천 장소예요. 누르면 구글 지도 길찾기가 열려요." : "OpenStreetMap 데이터 · 영업시간은 바뀔 수 있어요."}</p>`;
+}
+
+function vInfo() {
+  return `<header class="top"><h1>여행 정보</h1></header>
+  <div class="stack">
+    <section class="card"><div class="card-h"><h2>긴급 연락처</h2></div>${TELS.map(([l, n]) => `<div class="tel"><span class="small">${esc(l)}</span><a href="tel:${n.replace(/-/g, "")}">${esc(n)}</a></div>`).join("")}</section>
+    <section class="card"><div class="card-h"><h2>알아두면 좋은 것</h2></div>${TIPS.map(([h, b]) => `<div class="tip"><b>${esc(h)}</b><span class="small muted">${esc(b)}</span></div>`).join("")}</section>
+    <section class="card"><div class="card-h"><h2>더 많은 앱</h2></div><div class="apps">${Object.keys(APPS).filter((k) => !HOME_APPS.includes(k)).map(appBtn).join("")}</div></section>
+    <section class="card"><div class="card-h"><h2>백업</h2></div>
+      <div class="small muted" style="margin-bottom:10px">일정과 티켓 파일은 이 아이폰 안에만 저장돼요. 서버로 올라가지 않아요. (티켓 파일은 백업에 포함되지 않아요)</div>
+      <div class="row2"><button class="btn btn-l btn-sm" data-act="export">${ic("copy", 16)}일정 복사</button><button class="btn btn-l btn-sm" data-act="import">붙여넣어 복원</button></div></section>
+    <p class="tiny muted">날씨 Open-Meteo · 환율 유럽중앙은행/ExchangeRate-API · 주변 OpenStreetMap · 이동시간 OSRM(FOSSGIS). 대중교통 시간은 추정치이니 실제 시간은 구글 지도나 NS 앱에서 확인하세요.</p>
+  </div>`;
+}
+
+/* ================= sheets ================= */
+function openSheet(s) { S.sheet = s; renderSheet(); }
+function closeSheet() { S.sheet = null; $("#sheet").innerHTML = ""; render(); }
+function renderSheet() {
+  const s = S.sheet; if (!s) return;
+  let title = "", body = "";
+  if (s.type === "detail") {
+    const it = S.items.find((i) => i.id === s.id); if (!it) return closeSheet();
+    title = it.title;
+    const app = it.app && APPS[it.app];
+    const r = s.route;
+    const mode = (icn, label, val, sub) => `<div class="mode">${ic(icn, 20)}<b class="num">${val}</b><span>${label}${sub ? " " + sub : ""}</span></div>`;
+    const hasGeo = it.lat != null;
+    body = `<div class="small muted">${dlabel(it.date)} ${esc(it.time || "")} · ${CATS[it.cat] || "기타"}${it.place ? " · " + esc(it.place) : ""}</div>
+      ${it.addr ? `<div class="small">${esc(it.addr)}</div>` : ""}
+      ${it.conf ? `<div class="conf"><span><span class="tiny muted">예약번호</span><br><b>${esc(it.conf)}</b></span><button class="btn btn-b btn-sm" data-act="copy" data-v="${esc(it.conf)}">${ic("copy", 16)}복사</button></div>` : ""}
+      ${(it.files || []).length ? `<div class="files">${it.files.map((f) => `<button class="file" data-act="openFile" data-id="${esc(f.id)}"><span class="ficon">${esc((f.name.split(".").pop() || "").toUpperCase().slice(0, 4))}</span><span class="fn">${esc(f.name)}</span><span class="link">열기</span></button>`).join("")}</div>` : ""}
+      ${it.memo ? `<div class="card small" style="white-space:pre-wrap">${esc(it.memo)}</div>` : ""}
+      <section class="card"><div class="card-h"><h2>현 위치에서 가는 법</h2><span class="tiny muted">${S.loc.ok ? "" : "위치 권한 없음 · 암스테르담 기준"}</span></div>
+        ${hasGeo ? (r ? `<div class="modes">${mode("tram", "대중교통", r.transit ? "~" + mins(r.transit) : "걸어가요", "추정")}${mode("walk", "도보", r.foot ? mins(r.foot.min) : "-")}${mode("bike", "자전거", r.bike ? mins(r.bike.min) : "-")}${mode("car", "택시", r.car ? mins(r.car.min) : "-")}</div>
+          <div class="tiny muted" style="margin-top:6px">직선거리 ${km(r.straight)}${r.foot ? ` · 걷는 길 ${km(r.foot.km)}` : ""}</div>` : `<div class="small muted">이동 시간 계산 중…</div>`) : `<div class="small muted">장소 좌표가 없어서 이동 시간을 계산할 수 없어요. 수정에서 장소를 검색해 고르면 계산돼요.</div>`}
+        <div class="row2" style="margin-top:12px">
+          <a class="btn btn-p btn-sm" href="${gDir(it)}" target="_blank" rel="noopener">구글 지도 (대중교통)</a>
+          <a class="btn btn-l btn-sm" href="${aDir(it)}" target="_blank" rel="noopener">애플 지도</a>
+          <a class="btn btn-l btn-sm" href="${gDir(it, "walking")}" target="_blank" rel="noopener">구글 도보</a>
+          <button class="btn btn-l btn-sm" data-act="app" data-k="ns">NS 기차 앱</button>
+        </div></section>
+      ${app ? `<button class="btn btn-b btn-w" data-act="app" data-k="${esc(it.app)}">${esc(app.name)} 열기</button>` : ""}
+      <div class="row2"><button class="btn btn-l" data-act="edit" data-id="${esc(it.id)}">${ic("edit", 16)}수정</button><button class="btn btn-l danger" data-act="del" data-id="${esc(it.id)}">${ic("trash", 16)}삭제</button></div>
+      ${s.confirmDel ? `<div class="card" style="display:grid;gap:8px"><b>이 일정과 첨부한 티켓을 지울까요?</b><span class="small muted">되돌릴 수 없어요.</span><div class="row2"><button class="btn btn-l btn-sm" data-act="delNo">취소</button><button class="btn btn-p btn-sm" data-act="delYes">삭제</button></div></div>` : ""}`;
+  } else if (s.type === "edit") {
+    const it = s.draft;
+    title = s.isNew ? "일정 추가" : "일정 수정";
+    body = `<label class="field"><span>제목</span><input class="inp" data-in="d-title" value="${esc(it.title)}" placeholder="예: 반 고흐 미술관"></label>
+      <div class="grid2"><label class="field"><span>날짜</span><input class="inp" type="date" data-in="d-date" value="${esc(it.date)}"></label><label class="field"><span>시간 (현지)</span><input class="inp" type="time" data-in="d-time" value="${esc(it.time)}"></label></div>
+      <label class="field"><span>분류</span><select class="inp" data-in="d-cat">${Object.entries(CATS).map(([k, l]) => `<option value="${k}" ${it.cat === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+      <div class="field"><span>장소 (검색해서 고르면 길찾기·이동시간이 돼요)</span>
+        <div style="display:flex;gap:8px"><input class="inp" id="pq" data-in="d-place" value="${esc(it.place)}" placeholder="예: Van Gogh Museum"><button class="btn btn-b btn-sm" style="height:46px" data-act="geo">검색</button></div>
+        <div class="results" id="geo-res"></div>
+        <div class="tiny ${it.lat != null ? "" : "muted"}" id="geo-st">${it.lat != null ? "위치 저장됨 · " + esc(it.addr || "") : "아직 위치가 없어요"}</div></div>
+      <label class="field"><span>예약번호</span><input class="inp" data-in="d-conf" value="${esc(it.conf)}" placeholder="예: KL0866 / ABC123"></label>
+      <label class="field"><span>관련 앱</span><select class="inp" data-in="d-app"><option value="">없음</option>${Object.entries(APPS).map(([k, a]) => `<option value="${k}" ${it.app === k ? "selected" : ""}>${a.name}</option>`).join("")}</select></label>
+      <div class="field"><span>e티켓 · 예약 확인서 (PDF, 사진)</span>
+        <div class="files">${(it.files || []).map((f) => `<div class="file"><span class="ficon">${esc((f.name.split(".").pop() || "").toUpperCase().slice(0, 4))}</span><span class="fn">${esc(f.name)}</span><button class="link danger" data-act="rmFile" data-id="${esc(f.id)}">빼기</button></div>`).join("")}</div>
+        <label class="btn btn-l btn-sm" style="justify-self:start">${ic("file", 16)}파일 첨부<input type="file" accept="application/pdf,image/*" multiple hidden data-in="d-files"></label></div>
+      <label class="field"><span>메모</span><textarea class="inp" data-in="d-memo" placeholder="게이트, 좌석, 체크인 시간 등">${esc(it.memo)}</textarea></label>
+      <button class="btn btn-p btn-w" data-act="save">저장</button>`;
+  } else if (s.type === "import") {
+    title = "일정 복원";
+    body = `<div class="small muted">‘일정 복사’로 복사한 내용을 붙여 넣으세요. 같은 일정은 덮어써요.</div><textarea class="inp" id="imp" style="min-height:220px"></textarea><button class="btn btn-p btn-w" data-act="importDo">복원하기</button>`;
+  }
+  $("#sheet").innerHTML = `<div class="scrim" data-act="close"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="sheet-h"><h2>${esc(title)}</h2><button class="iconbtn" data-act="close" aria-label="닫기">${ic("x", 22)}</button></div><div class="sheet-b">${body}</div></div>`;
+}
+async function showDetail(id) {
+  openSheet({ type: "detail", id });
+  const it = S.items.find((i) => i.id === id);
+  if (it && it.lat != null) { const r = await route(it); if (S.sheet && S.sheet.id === id) { S.sheet.route = r; const sc = $(".sheet-b")?.scrollTop; renderSheet(); const b = $(".sheet-b"); if (b) b.scrollTop = sc; } }
+}
+
+let toastT;
+function toast(m) { $("#toast").innerHTML = `<div class="toast" role="status">${esc(m)}</div>`; clearTimeout(toastT); toastT = setTimeout(() => ($("#toast").innerHTML = ""), 2200); }
+
+/* ================= events ================= */
+const A = {
+  tab: (el) => { S.tab = el.dataset.k; window.scrollTo(0, 0); render(); if (S.tab === "near" && S.near.cat !== "picks" && !S.near.list) loadNearby(); },
+  refresh: () => { locate(true); loadFX(); toast("새로 불러오는 중"); },
+  relocate: () => { locate(true); },
+  fx: () => { loadFX(); },
+  fee: (el) => { S.calc.fee = el.dataset.k; lsSet("nl-calc", S.calc); render(); },
+  app: (el) => openApp(el.dataset.k),
+  near: (el) => { S.near.cat = el.dataset.k; S.near.list = null; render(); loadNearby(); },
+  detail: (el) => showDetail(el.dataset.id),
+  add: () => { const n = nowIn(NL_TZ); openSheet({ type: "edit", isNew: true, draft: { id: uid("i"), title: "", date: n.date, time: "", cat: "sight", place: "", addr: "", lat: null, lng: null, conf: "", app: "", memo: "", files: [] }, newFiles: [] }); },
+  edit: (el) => { const it = S.items.find((i) => i.id === el.dataset.id); openSheet({ type: "edit", draft: JSON.parse(JSON.stringify(it)), newFiles: [] }); },
+  geo: async () => {
+    const q = $("#pq").value.trim(); if (!q) return;
+    $("#geo-res").innerHTML = `<div class="small muted" style="padding:8px 0">찾는 중…</div>`;
+    try {
+      const j = await getJSON(`https://nominatim.openstreetmap.org/search?format=json&limit=6&countrycodes=nl,be,de,fr,kr&accept-language=ko,en&q=${encodeURIComponent(q)}`);
+      S.sheet.geo = j;
+      $("#geo-res").innerHTML = j.length ? j.map((r, i) => `<button data-act="geoPick" data-i="${i}"><b class="small">${esc(r.display_name.split(",")[0])}</b><br><span class="tiny muted">${esc(r.display_name.split(",").slice(1, 4).join(","))}</span></button>`).join("") : `<div class="small muted" style="padding:8px 0">결과가 없어요. 영어 이름이나 주소로 검색해 보세요.</div>`;
+    } catch { $("#geo-res").innerHTML = `<div class="small muted" style="padding:8px 0">검색하지 못했어요.</div>`; }
+  },
+  geoPick: (el) => {
+    const r = S.sheet.geo[+el.dataset.i], d = S.sheet.draft;
+    d.lat = +r.lat; d.lng = +r.lon; d.addr = r.display_name.split(",").slice(0, 4).join(",");
+    d.place = d.place || r.display_name.split(",")[0];
+    if (!d.title) d.title = r.display_name.split(",")[0];
+    renderSheet(); toast("장소를 저장했어요");
+  },
+  rmFile: (el) => { const d = S.sheet.draft; d.files = d.files.filter((f) => f.id !== el.dataset.id); (S.sheet.removed ||= []).push(el.dataset.id); renderSheet(); },
+  save: async () => {
+    const d = S.sheet.draft;
+    if (!d.title.trim()) { toast("제목을 입력해 주세요"); return; }
+    if (!d.date) { toast("날짜를 골라주세요"); return; }
+    try {
+      for (const f of S.sheet.newFiles) await DB.put(f);
+      for (const id of S.sheet.removed || []) await DB.del(id);
+    } catch { toast("파일을 저장하지 못했어요. 저장 공간을 확인해 주세요."); return; }
+    const i = S.items.findIndex((x) => x.id === d.id);
+    if (i >= 0) S.items[i] = d; else S.items.push(d);
+    saveItems(); const id = d.id; S.sheet = null; render(); showDetail(id); toast("저장했어요");
+  },
+  del: () => { S.sheet.confirmDel = true; renderSheet(); },
+  delNo: () => { S.sheet.confirmDel = false; renderSheet(); },
+  delYes: async () => { const it = S.items.find((i) => i.id === S.sheet.id); for (const f of it.files || []) { try { await DB.del(f.id); } catch {} } S.items = S.items.filter((i) => i !== it); saveItems(); closeSheet(); toast("삭제했어요"); },
+  openFile: async (el) => {
+    try {
+      const rec = await DB.get(el.dataset.id); if (!rec) throw 0;
+      if (S.viewUrl) URL.revokeObjectURL(S.viewUrl);
+      S.viewUrl = URL.createObjectURL(rec.blob); S.viewRec = rec;
+      const isImg = (rec.type || "").startsWith("image/");
+      $("#viewer").innerHTML = `<div class="viewer"><div class="viewer-h"><button class="iconbtn" data-act="closeViewer" aria-label="닫기">${ic("x", 24)}</button><b>${esc(rec.name)}</b><button class="btn btn-b btn-sm" data-act="shareFile">공유·다른 앱</button></div>
+        ${isImg ? `<div class="viewer-b"><img src="${S.viewUrl}" alt="${esc(rec.name)}"></div>` : `<iframe class="viewer-b" src="${S.viewUrl}" title="${esc(rec.name)}"></iframe>`}</div>`;
+    } catch { toast("파일을 찾을 수 없어요. 다시 첨부해 주세요."); }
+  },
+  closeViewer: () => { $("#viewer").innerHTML = ""; },
+  shareFile: async () => {
+    const r = S.viewRec; if (!r) return;
+    const file = new File([r.blob], r.name, { type: r.type || "application/pdf" });
+    try { if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: r.name }); else window.open(S.viewUrl, "_blank"); } catch {}
+  },
+  copy: (el) => { navigator.clipboard?.writeText(el.dataset.v).then(() => toast("복사했어요"), () => toast("복사하지 못했어요")); },
+  close: () => closeSheet(),
+  export: () => { const txt = JSON.stringify(S.items.map(({ files, ...r }) => r)); navigator.clipboard?.writeText(txt).then(() => toast(`일정 ${S.items.length}개를 복사했어요`), () => toast("복사하지 못했어요")); },
+  import: () => openSheet({ type: "import" }),
+  importDo: () => {
+    try {
+      const arr = JSON.parse($("#imp").value); if (!Array.isArray(arr)) throw 0;
+      let n = 0;
+      arr.forEach((r) => { if (r && r.title && r.date) { r.id ||= uid("i"); const old = S.items.find((x) => x.id === r.id); r.files = old ? old.files : []; S.items = S.items.filter((x) => x.id !== r.id); S.items.push({ cat: "etc", time: "", place: "", addr: "", lat: null, lng: null, conf: "", app: "", memo: "", ...r }); n++; } });
+      saveItems(); closeSheet(); toast(`일정 ${n}개를 넣었어요`);
+    } catch { toast("내용을 읽을 수 없어요. 복사한 내용 전체를 붙여 넣어 주세요."); }
+  },
+};
+document.addEventListener("click", (e) => {
+  const el = e.target.closest("[data-act]"); if (!el) return;
+  const f = A[el.dataset.act]; if (f) { e.preventDefault(); f(el, e); }
+});
+document.addEventListener("input", (e) => {
+  const el = e.target, k = el.dataset.in; if (!k) return;
+  if (k === "amt" || k === "custom" || k === "fixed") {
+    S.calc[k] = el.value; lsSet("nl-calc", S.calc);
+    const tmp = document.createElement("div"); tmp.innerHTML = fxCard();
+    $("#won").textContent = tmp.querySelector("#won").textContent; $("#bd").innerHTML = tmp.querySelector("#bd").innerHTML; return;
+  }
+  if (k.startsWith("d-") && S.sheet && S.sheet.draft) {
+    const d = S.sheet.draft, f = k.slice(2);
+    if (f === "files") {
+      for (const file of el.files) { const rec = { id: uid("f"), name: file.name, type: file.type, blob: file }; S.sheet.newFiles.push(rec); d.files.push({ id: rec.id, name: file.name, type: file.type }); }
+      renderSheet(); return;
+    }
+    d[f] = el.value;
+  }
+});
+document.addEventListener("change", (e) => { if (e.target.tagName === "SELECT" && e.target.dataset.in) { const d = S.sheet && S.sheet.draft; if (d) d[e.target.dataset.in.slice(2)] = e.target.value; } });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { tick(); if (S.fx && Date.now() - (S.fx.fetched || 0) > 3 * 36e5) loadFX(); } });
+
+render();
+locate();
+loadFX();
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>
