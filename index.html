@@ -47,7 +47,7 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font); font-
   padding-top: env(safe-area-inset-top); }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 input, textarea, select { font: inherit; color: var(--ink); }
-a { color: inherit; }
+a { color: inherit; text-decoration: none; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
 .num { font-variant-numeric: tabular-nums; }
 svg.i { width: var(--s, 20px); height: var(--s, 20px); fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; flex: none; }
@@ -565,7 +565,7 @@ function vNear() {
   else if (S.near.list && !S.near.list.length) list = `<div class="muted small" style="padding:16px 0">근처에서 찾지 못했어요.</div>`;
   else if (S.near.list) list = S.near.list.map((p) => `<a class="place" href="${gDir(p, p.d < 1.5 ? "walking" : "transit")}" target="_blank" rel="noopener"><span><span class="nm">${esc(p.name)}</span><br><span class="small muted">${esc(p.kind)}${p.hours ? " · " + esc(p.hours) : ""}${p.fee === "yes" ? " · 유료" : ""}</span></span><span class="ds num">${km(p.d)}<br><span class="tiny">도보 ${mins(p.d / 4.5 * 60 * 1.25)}</span></span></a>`).join("");
   return `<header class="top"><h1>주변</h1><button class="iconbtn" data-act="relocate" aria-label="위치 다시 찾기">${ic("loc", 22)}</button></header>
-    <div class="small muted" style="margin-bottom:10px">${ic("near", 14)} ${esc(S.loc.ok ? S.loc.label : S.locState || DEFAULT_LOC.label)} 기준</div>
+    <div class="small muted" style="margin-bottom:10px">${ic("near", 14)} ${esc(S.loc.ok ? S.loc.label + " 기준" : S.locState || DEFAULT_LOC.label + " 기준")}</div>
     <div class="chips" style="margin-bottom:12px">${cats.map(([k, l]) => `<button class="chip" data-act="near" data-k="${k}" aria-pressed="${S.near.cat === k}">${l}</button>`).join("")}</div>
     <section class="card" style="padding:4px 16px">${list}</section>
     <p class="tiny muted">${S.near.cat === "picks" ? "여행 전에 조사한 추천 장소예요. 누르면 구글 지도 길찾기가 열려요." : "OpenStreetMap 데이터 · 영업시간은 바뀔 수 있어요."}</p>`;
@@ -580,7 +580,7 @@ function vInfo() {
     <section class="card"><div class="card-h"><h2>백업</h2></div>
       <div class="small muted" style="margin-bottom:10px">일정과 티켓 파일은 이 아이폰 안에만 저장돼요. 서버로 올라가지 않아요. (티켓 파일은 백업에 포함되지 않아요)</div>
       <div class="row2"><button class="btn btn-l btn-sm" data-act="export">${ic("copy", 16)}일정 복사</button><button class="btn btn-l btn-sm" data-act="import">붙여넣어 복원</button></div></section>
-    <p class="tiny muted">날씨 Open-Meteo · 환율 유럽중앙은행/ExchangeRate-API · 주변 OpenStreetMap · 이동시간 OSRM(FOSSGIS). 대중교통 시간은 추정치이니 실제 시간은 구글 지도나 NS 앱에서 확인하세요.<br>앱 버전 2026-12-01b</p>
+    <p class="tiny muted">날씨 Open-Meteo · 환율 유럽중앙은행/ExchangeRate-API · 주변 OpenStreetMap · 이동시간 OSRM(FOSSGIS). 대중교통 시간은 추정치이니 실제 시간은 구글 지도나 NS 앱에서 확인하세요.<br>앱 버전 2026-12-01c</p>
   </div>`;
 }
 
