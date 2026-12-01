@@ -125,7 +125,7 @@ svg.i { width: var(--s, 20px); height: var(--s, 20px); fill: none; stroke: curre
 .app .ai { width: 54px; height: 54px; border-radius: 15px; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 15px; letter-spacing: -.02em; }
 
 /* buttons */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 46px; padding: 0 16px; border-radius: 13px; font-weight: 700; text-decoration: none; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 46px; padding: 0 16px; border-radius: 13px; font-weight: 700; text-decoration: none; white-space: nowrap; }
 .btn-p { background: var(--accent); color: #fff; }
 .btn-b { background: var(--blue); color: #fff; }
 .btn-l { background: var(--surface-2); }
@@ -160,6 +160,9 @@ svg.i { width: var(--s, 20px); height: var(--s, 20px); fill: none; stroke: curre
 .inp { width: 100%; height: 46px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); padding: 0 12px; font-size: 16px; }
 textarea.inp { height: auto; min-height: 84px; padding: 10px 12px; line-height: 1.5; }
 .inp:focus { outline: none; border-color: var(--accent); }
+.inp { min-width: 0; }
+input.inp[type="date"], input.inp[type="time"] { -webkit-appearance: none; appearance: none; display: block; max-width: 100%; line-height: 44px; text-align: left; }
+input.inp::-webkit-date-and-time-value { text-align: left; margin: 0; }
 .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 .files { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .file { display: flex; align-items: center; gap: 10px; background: var(--surface-2); border-radius: 12px; padding: 10px 12px; }
@@ -218,19 +221,20 @@ const APPS = {
   uber:    { name: "Uber", bg: "#000000", txt: "Uber", scheme: "uber://", store: "https://apps.apple.com/app/id368677368" },
   bolt:    { name: "Bolt", bg: "#34d186", txt: "Bolt", web: "https://bolt.eu/", store: "https://apps.apple.com/app/id675033630" },
   booking: { name: "Booking", bg: "#003580", txt: "B.", scheme: "booking://", store: "https://apps.apple.com/app/id367003839" },
-  klm:     { name: "KLM", bg: "#00a1de", txt: "KLM", web: "https://www.klm.com/" },
+  finnair: { name: "핀에어", bg: "#0b1560", txt: "AY", web: "https://apps.apple.com/app/id933867978" },
   ovpay:   { name: "OVpay", bg: "#2a2a6c", txt: "OV", web: "https://www.ovpay.nl/en" },
   papago:  { name: "파파고", bg: "#03c75a", txt: "P", search: "파파고" },
   wallet:  { name: "지갑", bg: "#1c1c1e", txt: "", scheme: "shoebox://" },
   anne:    { name: "안네 프랑크", bg: "#6b4f3a", txt: "AF", web: "https://www.annefrank.org/en/museum/tickets/" },
 };
-const HOME_APPS = ["gmaps", "ns", "n9292", "ovpay", "uber", "bolt", "booking", "klm"];
+const HOME_APPS = ["gmaps", "ns", "n9292", "ovpay", "uber", "bolt", "booking", "finnair"];
 
 const CATS = {
   sight: "관광", museum: "박물관", food: "식사", cafe: "카페", stay: "숙소", train: "기차", flight: "항공", move: "이동", shop: "쇼핑", etc: "기타",
 };
 
 // 조사한 추천 장소 (좌표는 대략)
+const NEAR_KM = 3; // 주변 탭은 이 반경(km) 안만 보여준다
 const PICKS = [
   ["국립미술관 (Rijksmuseum)", "암스테르담", 52.3600, 4.8852, "렘브란트 ‘야경’. 시간 지정 온라인 예매 권장"],
   ["반 고흐 미술관", "암스테르담", 52.3584, 4.8811, "시간 지정 티켓만 판매. 미리 예매 필수"],
@@ -419,22 +423,26 @@ async function loadNearby() {
     pharm: `nwr["amenity"="pharmacy"](around:R);nwr["healthcare"="pharmacy"](around:R);`,
     wc: `nwr["amenity"="toilets"](around:R);`,
   }[cat];
-  const R = `${cat === "sight" ? 1500 : 900},${S.loc.lat},${S.loc.lng}`;
-  const q = `[out:json][timeout:20];(${Q.replaceAll("R)", R + ")")});out center 80;`;
   S.near.loading = true; S.near.err = ""; render();
+  const radii = cat === "sight" ? [NEAR_KM * 1000] : [1000, NEAR_KM * 1000];
   try {
-    let j = null;
-    for (const ep of ["https://overpass-api.de/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]) {
-      try { j = await getJSON(ep, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" } }, 20000); if (j && j.elements) break; } catch {}
+    for (const rad of radii) {
+      const R = `${rad},${S.loc.lat},${S.loc.lng}`;
+      const q = `[out:json][timeout:25];(${Q.replaceAll("R)", R + ")")});out center 400;`;
+      let j = null;
+      for (const ep of ["https://overpass-api.de/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]) {
+        try { j = await getJSON(ep, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" } }, 25000); if (j && j.elements) break; } catch {}
+      }
+      if (!j || !j.elements) throw 0;
+      const seen = new Set();
+      S.near.list = j.elements.map((e) => {
+        const lat = e.lat ?? e.center?.lat, lng = e.lon ?? e.center?.lon, t = e.tags || {};
+        return { name: t["name:ko"] || t.name || (cat === "wc" ? "공중 화장실" : cat === "pharm" ? "약국" : ""), lat, lng,
+          kind: t.cuisine ? t.cuisine.replaceAll(";", ", ").replaceAll("_", " ") : t.tourism || t.historic || t.shop || t.amenity || "",
+          hours: t.opening_hours || "", fee: t.fee, d: hav(S.loc, { lat, lng }) };
+      }).filter((p) => p.lat && p.name && p.d <= NEAR_KM && !seen.has(p.name + p.lat.toFixed(4)) && seen.add(p.name + p.lat.toFixed(4))).sort((a, b) => a.d - b.d).slice(0, 40);
+      if (S.near.list.length >= 15) break;
     }
-    if (!j || !j.elements) throw 0;
-    const seen = new Set();
-    S.near.list = j.elements.map((e) => {
-      const lat = e.lat ?? e.center?.lat, lng = e.lon ?? e.center?.lon, t = e.tags || {};
-      return { name: t["name:ko"] || t.name || (cat === "wc" ? "공중 화장실" : cat === "pharm" ? "약국" : ""), lat, lng,
-        kind: t.cuisine ? t.cuisine.replaceAll(";", ", ").replaceAll("_", " ") : t.tourism || t.historic || t.shop || t.amenity || "",
-        hours: t.opening_hours || "", fee: t.fee, d: hav(S.loc, { lat, lng }) };
-    }).filter((p) => p.lat && p.name && !seen.has(p.name + p.lat.toFixed(4)) && seen.add(p.name + p.lat.toFixed(4))).sort((a, b) => a.d - b.d).slice(0, 40);
   } catch { S.near.err = "주변 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요."; S.near.list = []; }
   S.near.loading = false; render();
 }
@@ -558,11 +566,11 @@ function vNear() {
   const cats = [["picks", "추천"], ["sight", "볼거리"], ["food", "맛집"], ["cafe", "카페"], ["mart", "마트"], ["pharm", "약국"], ["wc", "화장실"]];
   let list = "";
   if (S.near.cat === "picks") {
-    list = PICKS.map((p) => ({ name: p[0], city: p[1], lat: p[2], lng: p[3], note: p[4], d: hav(S.loc, { lat: p[2], lng: p[3] }) })).sort((a, b) => a.d - b.d)
-      .map((p) => `<a class="place" href="${gDir(p, p.d < 1.5 ? "walking" : "transit")}" target="_blank" rel="noopener"><span><span class="nm">${esc(p.name)}</span><br><span class="small muted">${esc(p.city)} · ${esc(p.note)}</span></span><span class="ds num">${km(p.d)}</span></a>`).join("");
+    list = PICKS.map((p) => ({ name: p[0], city: p[1], lat: p[2], lng: p[3], note: p[4], d: hav(S.loc, { lat: p[2], lng: p[3] }) })).filter((p) => p.d <= NEAR_KM).sort((a, b) => a.d - b.d)
+      .map((p) => `<a class="place" href="${gDir(p, p.d < 1.5 ? "walking" : "transit")}" target="_blank" rel="noopener"><span><span class="nm">${esc(p.name)}</span><br><span class="small muted">${esc(p.city)} · ${esc(p.note)}</span></span><span class="ds num">${km(p.d)}</span></a>`).join("") || `<div class="muted small" style="padding:16px 0">반경 ${NEAR_KM}km 안에 추천 장소가 없어요. 네덜란드에 도착하면 여기에 떠요.</div>`;
   } else if (S.near.loading) list = `<div class="muted small" style="padding:16px 0">주변을 찾는 중…</div>`;
   else if (S.near.err) list = `<div class="muted small" style="padding:16px 0">${esc(S.near.err)}</div>`;
-  else if (S.near.list && !S.near.list.length) list = `<div class="muted small" style="padding:16px 0">근처에서 찾지 못했어요.</div>`;
+  else if (S.near.list && !S.near.list.length) list = `<div class="muted small" style="padding:16px 0">반경 ${NEAR_KM}km 안에서 찾지 못했어요.</div>`;
   else if (S.near.list) list = S.near.list.map((p) => `<a class="place" href="${gDir(p, p.d < 1.5 ? "walking" : "transit")}" target="_blank" rel="noopener"><span><span class="nm">${esc(p.name)}</span><br><span class="small muted">${esc(p.kind)}${p.hours ? " · " + esc(p.hours) : ""}${p.fee === "yes" ? " · 유료" : ""}</span></span><span class="ds num">${km(p.d)}<br><span class="tiny">도보 ${mins(p.d / 4.5 * 60 * 1.25)}</span></span></a>`).join("");
   return `<header class="top"><h1>주변</h1><button class="iconbtn" data-act="relocate" aria-label="위치 다시 찾기">${ic("loc", 22)}</button></header>
     <div class="small muted" style="margin-bottom:10px">${ic("near", 14)} ${esc(S.loc.ok ? S.loc.label + " 기준" : S.locState || DEFAULT_LOC.label + " 기준")}</div>
@@ -580,7 +588,7 @@ function vInfo() {
     <section class="card"><div class="card-h"><h2>백업</h2></div>
       <div class="small muted" style="margin-bottom:10px">일정과 티켓 파일은 이 아이폰 안에만 저장돼요. 서버로 올라가지 않아요. (티켓 파일은 백업에 포함되지 않아요)</div>
       <div class="row2"><button class="btn btn-l btn-sm" data-act="export">${ic("copy", 16)}일정 복사</button><button class="btn btn-l btn-sm" data-act="import">붙여넣어 복원</button></div></section>
-    <p class="tiny muted">날씨 Open-Meteo · 환율 유럽중앙은행/ExchangeRate-API · 주변 OpenStreetMap · 이동시간 OSRM(FOSSGIS). 대중교통 시간은 추정치이니 실제 시간은 구글 지도나 NS 앱에서 확인하세요.<br>앱 버전 2026-12-01c</p>
+    <p class="tiny muted">날씨 Open-Meteo · 환율 유럽중앙은행/ExchangeRate-API · 주변 OpenStreetMap · 이동시간 OSRM(FOSSGIS). 대중교통 시간은 추정치이니 실제 시간은 구글 지도나 NS 앱에서 확인하세요.<br>앱 버전 2026-12-01d</p>
   </div>`;
 }
 
@@ -621,10 +629,10 @@ function renderSheet() {
       <div class="grid2"><label class="field"><span>날짜</span><input class="inp" type="date" data-in="d-date" value="${esc(it.date)}"></label><label class="field"><span>시간 (현지)</span><input class="inp" type="time" data-in="d-time" value="${esc(it.time)}"></label></div>
       <label class="field"><span>분류</span><select class="inp" data-in="d-cat">${Object.entries(CATS).map(([k, l]) => `<option value="${k}" ${it.cat === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
       <div class="field"><span>장소 (검색해서 고르면 길찾기·이동시간이 돼요)</span>
-        <div style="display:flex;gap:8px"><input class="inp" id="pq" data-in="d-place" value="${esc(it.place)}" placeholder="예: Van Gogh Museum"><button class="btn btn-b btn-sm" style="height:46px" data-act="geo">검색</button></div>
+        <div style="display:flex;gap:8px"><input class="inp" id="pq" data-in="d-place" value="${esc(it.place)}" placeholder="예: Van Gogh Museum"><button class="btn btn-b btn-sm" style="height:46px;flex:none;padding:0 14px" data-act="geo">검색</button></div>
         <div class="results" id="geo-res"></div>
         <div class="tiny ${it.lat != null ? "" : "muted"}" id="geo-st">${it.lat != null ? "위치 저장됨 · " + esc(it.addr || "") : "아직 위치가 없어요"}</div></div>
-      <label class="field"><span>예약번호</span><input class="inp" data-in="d-conf" value="${esc(it.conf)}" placeholder="예: KL0866 / ABC123"></label>
+      <label class="field"><span>예약번호</span><input class="inp" data-in="d-conf" value="${esc(it.conf)}" placeholder="예: AY1301 / FHZMVZ"></label>
       <label class="field"><span>관련 앱</span><select class="inp" data-in="d-app"><option value="">없음</option>${Object.entries(APPS).map(([k, a]) => `<option value="${k}" ${it.app === k ? "selected" : ""}>${a.name}</option>`).join("")}</select></label>
       <div class="field"><span>e티켓 · 예약 확인서 (PDF, 사진)</span>
         <div class="files">${(it.files || []).map((f) => `<div class="file"><span class="ficon">${esc((f.name.split(".").pop() || "").toUpperCase().slice(0, 4))}</span><span class="fn">${esc(f.name)}</span><button class="link danger" data-act="rmFile" data-id="${esc(f.id)}">빼기</button></div>`).join("")}</div>
