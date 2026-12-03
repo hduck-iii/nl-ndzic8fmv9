@@ -225,13 +225,14 @@ const APPS = {
   uber:    { name: "Uber", bg: "#000000", txt: "Uber", scheme: "uber://", store: "https://apps.apple.com/app/id368677368" },
   bolt:    { name: "Bolt", bg: "#34d186", txt: "Bolt", web: "https://bolt.eu/", store: "https://apps.apple.com/app/id675033630" },
   booking: { name: "Booking", bg: "#003580", txt: "B.", scheme: "booking://", store: "https://apps.apple.com/app/id367003839" },
+  kakao:   { name: "카카오맵", bg: "#fee500", fg: "#191919", txt: "K", scheme: "kakaomap://", store: "https://apps.apple.com/app/id304608425" },
   finnair: { name: "핀에어", bg: "#0b1560", txt: "AY", web: "https://apps.apple.com/app/id933867978" },
   ovpay:   { name: "OVpay", bg: "#2a2a6c", txt: "OV", web: "https://www.ovpay.nl/en" },
   papago:  { name: "파파고", bg: "#03c75a", txt: "P", search: "파파고" },
   wallet:  { name: "지갑", bg: "#1c1c1e", txt: "", scheme: "shoebox://" },
   anne:    { name: "안네 프랑크", bg: "#6b4f3a", txt: "AF", web: "https://www.annefrank.org/en/museum/tickets/" },
 };
-const HOME_APPS = ["gmaps", "ns", "n9292", "ovpay", "uber", "bolt", "booking", "finnair"];
+const HOME_APPS = ["gmaps", "kakao", "ns", "n9292", "ovpay", "uber", "bolt", "finnair"];
 
 const CATS = {
   sight: "관광", museum: "박물관", food: "식사", cafe: "카페", stay: "숙소", train: "기차", flight: "항공", move: "이동", shop: "쇼핑", etc: "기타",
@@ -453,6 +454,18 @@ async function loadNearby() {
 /* ================= links ================= */
 const gDir = (it, mode = "transit") => `https://www.google.com/maps/dir/?api=1${S.loc.ok ? `&origin=${S.loc.lat},${S.loc.lng}` : ""}&destination=${it.lat != null ? `${it.lat},${it.lng}` : encodeURIComponent(it.place || it.title)}&travelmode=${mode}`;
 const aDir = (it, flg = "r") => `https://maps.apple.com/?${S.loc.ok ? `saddr=${S.loc.lat},${S.loc.lng}&` : ""}daddr=${it.lat != null ? `${it.lat},${it.lng}` : encodeURIComponent(it.place || it.title)}&dirflg=${flg}`;
+// 카카오맵 길찾기 (현 위치 → 목적지). by: publictransit | foot | car
+const inKorea = (it) => it.lat != null && it.lat > 33 && it.lat < 39 && it.lng > 124 && it.lng < 132;
+function kakaoRoute(it, by) {
+  if (it.lat == null) { openScheme("kakaomap://search?q=" + encodeURIComponent(it.place || it.title), "https://m.map.kakao.com/actions/searchView?q=" + encodeURIComponent(it.place || it.title)); return; }
+  const qs = `${S.loc.ok ? `sp=${S.loc.lat},${S.loc.lng}&` : ""}ep=${it.lat},${it.lng}&by=${by}`;
+  openScheme("kakaomap://route?" + qs, "https://m.map.kakao.com/scheme/route?" + qs);
+}
+function openScheme(scheme, fallback) {
+  const t = Date.now();
+  location.href = scheme;
+  setTimeout(() => { if (document.visibilityState === "visible" && Date.now() - t < 2500) location.href = fallback; }, 1500);
+}
 function openApp(k) {
   const a = APPS[k]; if (!a) return;
   if (a.search) { location.href = "itms-apps://search.itunes.apple.com/WebObjects/MZSearch.woa/wa/search?media=software&term=" + encodeURIComponent(a.search); return; }
@@ -591,7 +604,7 @@ function vInfo() {
     <section class="card"><div class="card-h"><h2>백업</h2></div>
       <div class="small muted" style="margin-bottom:10px">일정과 티켓 파일은 이 아이폰 안에만 저장돼요. 서버로 올라가지 않아요. (티켓 파일은 백업에 포함되지 않아요)</div>
       <div class="row2"><button class="btn btn-l btn-sm" data-act="export">${ic("copy", 16)}일정 복사</button><button class="btn btn-l btn-sm" data-act="import">붙여넣어 복원</button></div></section>
-    <p class="tiny muted">날씨 Open-Meteo · 환율 유럽중앙은행/ExchangeRate-API · 주변 OpenStreetMap · 이동시간 OSRM(FOSSGIS). 대중교통 시간은 추정치이니 실제 시간은 구글 지도나 NS 앱에서 확인하세요.<br>앱 버전 2026-12-03</p>
+    <p class="tiny muted">날씨 Open-Meteo · 환율 유럽중앙은행/ExchangeRate-API · 주변 OpenStreetMap · 이동시간 OSRM(FOSSGIS). 대중교통 시간은 추정치이니 실제 시간은 구글 지도나 NS 앱에서 확인하세요.<br>앱 버전 2026-12-03b</p>
   </div>`;
 }
 
@@ -617,10 +630,16 @@ function renderSheet() {
         ${hasGeo ? (r ? `<div class="modes">${mode("tram", "대중교통", r.transit ? "~" + mins(r.transit) : "걸어가요", "추정")}${mode("walk", "도보", r.foot ? mins(r.foot.min) : "-")}${mode("bike", "자전거", r.bike ? mins(r.bike.min) : "-")}${mode("car", "택시", r.car ? mins(r.car.min) : "-")}</div>
           <div class="tiny muted" style="margin-top:6px">직선거리 ${km(r.straight)}${r.foot ? ` · 걷는 길 ${km(r.foot.km)}` : ""}</div>` : `<div class="small muted">이동 시간 계산 중…</div>`) : `<div class="small muted">장소 좌표가 없어서 이동 시간을 계산할 수 없어요. 수정에서 장소를 검색해 고르면 계산돼요.</div>`}
         <div class="row2" style="margin-top:12px">
-          <a class="btn btn-p btn-sm" href="${gDir(it)}" target="_blank" rel="noopener">구글 지도 (대중교통)</a>
+          ${inKorea(it) ? `<button class="btn btn-p btn-sm" data-act="kakao" data-by="publictransit">카카오맵 (대중교통)</button>
+          <button class="btn btn-l btn-sm" data-act="kakao" data-by="foot">카카오맵 도보</button>
+          <button class="btn btn-l btn-sm" data-act="kakao" data-by="car">카카오맵 자동차</button>
+          <a class="btn btn-l btn-sm" href="${gDir(it)}" target="_blank" rel="noopener">구글 지도</a>`
+          : `<a class="btn btn-p btn-sm" href="${gDir(it)}" target="_blank" rel="noopener">구글 지도 (대중교통)</a>
           <a class="btn btn-l btn-sm" href="${aDir(it)}" target="_blank" rel="noopener">애플 지도</a>
           <a class="btn btn-l btn-sm" href="${gDir(it, "walking")}" target="_blank" rel="noopener">구글 도보</a>
           <button class="btn btn-l btn-sm" data-act="app" data-k="ns">NS 기차 앱</button>
+          <button class="btn btn-l btn-sm" data-act="kakao" data-by="publictransit">카카오맵 (대중교통)</button>
+          <button class="btn btn-l btn-sm" data-act="kakao" data-by="foot">카카오맵 도보</button>`}
         </div></section>
       ${app ? `<button class="btn btn-b btn-w" data-act="app" data-k="${esc(it.app)}">${esc(app.name)} 열기</button>` : ""}
       <div class="row2"><button class="btn btn-l" data-act="edit" data-id="${esc(it.id)}">${ic("edit", 16)}수정</button><button class="btn btn-l danger" data-act="del" data-id="${esc(it.id)}">${ic("trash", 16)}삭제</button></div>
@@ -665,6 +684,7 @@ const A = {
   fx: () => { loadFX(); },
   fee: (el) => { S.calc.fee = el.dataset.k; lsSet("nl-calc", S.calc); render(); },
   app: (el) => openApp(el.dataset.k),
+  kakao: (el) => { const it = S.items.find((i) => i.id === S.sheet?.id); if (it) kakaoRoute(it, el.dataset.by); },
   near: (el) => { S.near.cat = el.dataset.k; S.near.list = null; render(); loadNearby(); },
   detail: (el) => showDetail(el.dataset.id),
   add: () => { const n = nowIn(NL_TZ); openSheet({ type: "edit", isNew: true, draft: { id: uid("i"), title: "", date: n.date, time: "", cat: "sight", place: "", addr: "", lat: null, lng: null, conf: "", app: "", memo: "", files: [] }, newFiles: [] }); },
