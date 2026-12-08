@@ -165,6 +165,8 @@ body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 
 textarea.inp { height: auto; min-height: 84px; padding: 10px 12px; line-height: 1.5; }
 .inp:focus { outline: none; border-color: var(--accent); }
 .inp { min-width: 0; }
+.docrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; align-items: center; }
+label.link { cursor: pointer; display: inline-flex; align-items: center; gap: 2px; }
 input.inp[type="date"], input.inp[type="time"] { -webkit-appearance: none; appearance: none; display: block; max-width: 100%; line-height: 44px; text-align: left; }
 input.inp::-webkit-date-and-time-value { text-align: left; margin: 0; }
 .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
@@ -346,6 +348,7 @@ const WMO = (c) => c === 0 ? ["맑음", "sun"] : c <= 2 ? ["구름 조금", "clo
 /* ================= state ================= */
 const S = {
   items: lsGet("nl-items", []),
+  docs: lsGet("nl-docs", []),
   tab: "home",
   loc: { ...DEFAULT_LOC, ok: false },
   locState: "위치 확인 중…",
@@ -368,6 +371,36 @@ const DB = {
   get(id) { return this.tx("readonly", (s) => s.get(id)); },
   del(id) { return this.tx("readwrite", (s) => s.delete(id)); },
 };
+
+const b64Blob = (b64, type) => { const bin = atob(b64); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: type || "application/pdf" }); };
+async function importBundle(file) {
+  if (!file) return;
+  toast("불러오는 중…");
+  try {
+    const B = JSON.parse(await file.text());
+    if (!B || B.type !== "nl-trip-bundle") throw 0;
+    let ni = 0, nf = 0;
+    for (const r of B.items || []) {
+      if (!r || !r.title || !r.date) continue;
+      const files = [];
+      for (const f of r.files || []) { if (f.data) { await DB.put({ id: f.id, name: f.name, type: f.type, blob: b64Blob(f.data, f.type) }); nf++; } files.push({ id: f.id, name: f.name, type: f.type }); }
+      S.items = S.items.filter((x) => x.id !== r.id);
+      S.items.push({ cat: "etc", time: "", place: "", addr: "", lat: null, lng: null, conf: "", app: "", memo: "", ...r, files });
+      ni++;
+    }
+    for (const d of B.docs || []) {
+      if (!d || !d.data) continue;
+      await DB.put({ id: d.id, name: d.name, type: d.type, blob: b64Blob(d.data, d.type) }); nf++;
+      S.docs = S.docs.filter((x) => x.id !== d.id); S.docs.push({ id: d.id, label: d.label, name: d.name, type: d.type });
+    }
+    saveItems(); lsSet("nl-docs", S.docs); render();
+    toast(`일정 ${ni}개, 파일 ${nf}개를 넣었어요`);
+  } catch { toast("묶음 파일을 읽을 수 없어요. ‘네덜란드-여행-묶음.json’을 골라 주세요."); }
+}
+async function addDocs(list) {
+  for (const file of list) { const id = uid("doc"); await DB.put({ id, name: file.name, type: file.type, blob: file }); S.docs.push({ id, label: file.name.replace(/\.[^.]+$/, ""), name: file.name, type: file.type }); }
+  lsSet("nl-docs", S.docs); render(); toast("서류를 넣었어요");
+}
 
 /* ================= live data ================= */
 function locate(manual) {
@@ -598,13 +631,17 @@ function vNear() {
 function vInfo() {
   return `<header class="top"><h1>여행 정보</h1></header>
   <div class="stack">
+    <section class="card"><div class="card-h"><h2>내 서류</h2><label class="link small">${ic("plus", 14)}추가<input type="file" multiple hidden data-in="docs-add"></label></div>
+      ${S.docs.length ? `<div class="files">${S.docs.map((d) => `<div class="docrow"><button class="file" data-act="openFile" data-id="${esc(d.id)}"><span class="ficon">${esc((d.name.split(".").pop() || "").toUpperCase().slice(0, 4))}</span><span class="fn">${esc(d.label || d.name)}</span><span class="link">열기</span></button><button class="iconbtn" data-act="docDel" data-id="${esc(d.id)}" aria-label="${esc(d.label || d.name)} 삭제">${ic("x", 18)}</button></div>`).join("")}</div>`
+        : `<div class="small muted">여권 사본, 보험 증명서, 영문 처방전을 넣어 두면 공항·약국에서 바로 꺼내 볼 수 있어요.</div>`}</section>
     <section class="card"><div class="card-h"><h2>긴급 연락처</h2></div>${TELS.map(([l, n]) => `<div class="tel"><span class="small">${esc(l)}</span><a href="tel:${n.replace(/-/g, "")}">${esc(n)}</a></div>`).join("")}</section>
     <section class="card"><div class="card-h"><h2>알아두면 좋은 것</h2></div>${TIPS.map(([h, b]) => `<div class="tip"><b>${esc(h)}</b><span class="small muted">${esc(b)}</span></div>`).join("")}</section>
     <section class="card"><div class="card-h"><h2>더 많은 앱</h2></div><div class="apps">${Object.keys(APPS).filter((k) => !HOME_APPS.includes(k)).map(appBtn).join("")}</div></section>
     <section class="card"><div class="card-h"><h2>백업</h2></div>
-      <div class="small muted" style="margin-bottom:10px">일정과 티켓 파일은 이 아이폰 안에만 저장돼요. 서버로 올라가지 않아요. (티켓 파일은 백업에 포함되지 않아요)</div>
+      <div class="small muted" style="margin-bottom:10px">일정·티켓·서류는 이 아이폰 안에만 저장돼요. 서버로 올라가지 않아요.</div>
+      <label class="btn btn-p btn-sm btn-w" style="margin-bottom:8px">${ic("file", 16)}묶음 파일 불러오기 (.json)<input type="file" hidden data-in="bundle"></label>
       <div class="row2"><button class="btn btn-l btn-sm" data-act="export">${ic("copy", 16)}일정 복사</button><button class="btn btn-l btn-sm" data-act="import">붙여넣어 복원</button></div></section>
-    <p class="tiny muted">날씨 Open-Meteo · 환율 유럽중앙은행/ExchangeRate-API · 주변 OpenStreetMap · 이동시간 OSRM(FOSSGIS). 대중교통 시간은 추정치이니 실제 시간은 구글 지도나 NS 앱에서 확인하세요.<br>앱 버전 2026-12-03b</p>
+    <p class="tiny muted">날씨 Open-Meteo · 환율 유럽중앙은행/ExchangeRate-API · 주변 OpenStreetMap · 이동시간 OSRM(FOSSGIS). 대중교통 시간은 추정치이니 실제 시간은 구글 지도나 NS 앱에서 확인하세요.<br>앱 버전 2026-12-08</p>
   </div>`;
 }
 
@@ -741,6 +778,7 @@ const A = {
   close: () => closeSheet(),
   export: () => { const txt = JSON.stringify(S.items.map(({ files, ...r }) => r)); navigator.clipboard?.writeText(txt).then(() => toast(`일정 ${S.items.length}개를 복사했어요`), () => toast("복사하지 못했어요")); },
   import: () => openSheet({ type: "import" }),
+  docDel: async (el) => { const d = S.docs.find((x) => x.id === el.dataset.id); if (!d || !confirm(`‘${d.label || d.name}’을(를) 이 아이폰에서 지울까요?`)) return; try { await DB.del(d.id); } catch {} S.docs = S.docs.filter((x) => x !== d); lsSet("nl-docs", S.docs); render(); toast("지웠어요"); },
   importDo: () => {
     try {
       const arr = JSON.parse($("#imp").value); if (!Array.isArray(arr)) throw 0;
@@ -756,6 +794,8 @@ document.addEventListener("click", (e) => {
 });
 document.addEventListener("input", (e) => {
   const el = e.target, k = el.dataset.in; if (!k) return;
+  if (k === "bundle") { importBundle(el.files && el.files[0]); el.value = ""; return; }
+  if (k === "docs-add") { addDocs([...(el.files || [])]); el.value = ""; return; }
   if (k === "amt" || k === "custom" || k === "fixed") {
     S.calc[k] = el.value; lsSet("nl-calc", S.calc);
     const tmp = document.createElement("div"); tmp.innerHTML = fxCard();
