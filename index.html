@@ -165,6 +165,7 @@ body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 
 textarea.inp { height: auto; min-height: 84px; padding: 10px 12px; line-height: 1.5; }
 .inp:focus { outline: none; border-color: var(--accent); }
 .inp { min-width: 0; }
+.file { text-align: left; }
 .docrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; align-items: center; }
 label.link { cursor: pointer; display: inline-flex; align-items: center; gap: 2px; }
 input.inp[type="date"], input.inp[type="time"] { -webkit-appearance: none; appearance: none; display: block; max-width: 100%; line-height: 44px; text-align: left; }
@@ -641,7 +642,7 @@ function vInfo() {
       <div class="small muted" style="margin-bottom:10px">일정·티켓·서류는 이 아이폰 안에만 저장돼요. 서버로 올라가지 않아요.</div>
       <label class="btn btn-p btn-sm btn-w" style="margin-bottom:8px">${ic("file", 16)}묶음 파일 불러오기 (.json)<input type="file" hidden data-in="bundle"></label>
       <div class="row2"><button class="btn btn-l btn-sm" data-act="export">${ic("copy", 16)}일정 복사</button><button class="btn btn-l btn-sm" data-act="import">붙여넣어 복원</button></div></section>
-    <p class="tiny muted">날씨 Open-Meteo · 환율 유럽중앙은행/ExchangeRate-API · 주변 OpenStreetMap · 이동시간 OSRM(FOSSGIS). 대중교통 시간은 추정치이니 실제 시간은 구글 지도나 NS 앱에서 확인하세요.<br>앱 버전 2026-12-08</p>
+    <p class="tiny muted">날씨 Open-Meteo · 환율 유럽중앙은행/ExchangeRate-API · 주변 OpenStreetMap · 이동시간 OSRM(FOSSGIS). 대중교통 시간은 추정치이니 실제 시간은 구글 지도나 NS 앱에서 확인하세요.<br>앱 버전 2026-12-08b</p>
   </div>`;
 }
 
