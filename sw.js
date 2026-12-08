@@ -1,5 +1,5 @@
 // 앱 화면을 저장해 두어 인터넷이 약할 때도 열리게 한다. 날씨·환율 같은 외부 데이터는 캐시하지 않는다.
-const CACHE = "nl-trip-v16";
+const CACHE = "nl-trip-v17";
 const SHELL = ["./", "index.html", "manifest.webmanifest", "icon-180.png", "icon-512.png"];
 
 self.addEventListener("install", (e) => {

@@ -293,8 +293,11 @@ const PICKS = [
 ];
 
 const TIPS = [
-  ["대중교통은 OVpay", "트램·버스·메트로·기차 모두 컨택리스 카드나 애플페이로 탈 때와 내릴 때 둘 다 단말기에 대요. 탈 때와 내릴 때 같은 카드(같은 폰)를 써야 해요. 체크아웃을 잊으면 최대 요금이 빠져요."],
-  ["기차는 NS 앱", "열차 시간·플랫폼 변경은 NS 앱이 가장 빨라요. 1등석 칸(노란 1 표시)에 앉지 않도록 주의."],
+  ["대중교통은 OVpay", "트램·버스·메트로·기차 모두 컨택리스 카드나 애플페이로 탈 때와 내릴 때 둘 다 단말기에 대요. 탈 때와 내릴 때 같은 카드(같은 폰)를 써야 해요. Amex는 안 돼요."],
+  ["체크아웃 깜빡하면", "기차는 €33.30, 트램·메트로는 €4가 빠져나가요. 운영사가 바뀌면(NS 기차 → GVB 트램) 한 번 찍고 나갔다가 다시 찍어요."],
+  ["국제기차는 앱 티켓", "국제기차는 카드로 찍지 말고 NS International 앱 티켓으로 타요. 개찰구는 앱 QR만 돼요(PDF·캡처 X). 실물 여권도 챙기세요."],
+  ["기차 칸 표시", "문에 ‘1’ 표시가 있는 칸은 1등석이라 앉으면 안 돼요. ‘Stilte’ 칸은 조용히 해야 하는 칸이에요. 시간·플랫폼 변경은 NS 앱이 가장 빨라요."],
+  ["콘센트는 한국과 같아요", "네덜란드·독일·핀란드 모두 한국과 같은 모양(220~230V)이라 어댑터가 필요 없어요."],
   ["결제는 카드, 현지 통화로", "대부분 카드 결제(‘pinnen’). 단말기가 원화 결제를 물으면 EUR를 고르세요 — 원화 결제(DCC)는 수수료가 더 붙어요."],
   ["빨간 길은 자전거 도로", "인도와 헷갈리기 쉬워요. 자전거 벨 소리가 나면 바로 비켜주세요."],
   ["박물관은 미리 예매", "안네 프랑크의 집은 매주 화요일 10시(현지)에 6주 뒤 티켓이 열려요. 반 고흐 미술관도 시간 지정 티켓만 팔아요."],
@@ -419,6 +422,7 @@ async function importBundle(file) {
       S.items.push({ cat: "etc", time: "", place: "", addr: "", lat: null, lng: null, conf: "", app: "", memo: "", ...r, files });
       ni++;
     }
+    for (const id of B.remove || []) { const it = S.items.find((x) => x.id === id); if (!it) continue; for (const f of it.files || []) { try { await DB.del(f.id); } catch {} } S.items = S.items.filter((x) => x !== it); }
     for (const d of B.docs || []) {
       if (!d || !d.data) continue;
       await DB.put({ id: d.id, name: d.name, type: d.type, blob: b64Blob(d.data, d.type) }); nf++;
@@ -429,7 +433,7 @@ async function importBundle(file) {
       const old = S.checks.find((x) => x.id === c.id);
       if (old) Object.assign(old, { text: c.text, note: c.note || "", group: c.group || "" }); else S.checks.push({ id: c.id, text: c.text, note: c.note || "", group: c.group || "", done: !!c.done });
     }
-    if (B.checks) { const order = B.checks.map((c) => c.id); const at = (c) => { const i = order.indexOf(c.id); return i < 0 ? 1e9 : i; }; S.checks.sort((a, b) => at(a) - at(b)); }
+    if (B.checks) { const keep = new Set(B.checks.map((c) => c.id)); S.checks = S.checks.filter((c) => keep.has(c.id)); const order = B.checks.map((c) => c.id); const at = (c) => { const i = order.indexOf(c.id); return i < 0 ? 1e9 : i; }; S.checks.sort((a, b) => at(a) - at(b)); }
     lsSet("nl-checks", S.checks);
     if (Array.isArray(B.talk) && B.talk.length) { S.talk = B.talk; lsSet("nl-talk", S.talk); }
     saveItems(); lsSet("nl-docs", S.docs); render();
@@ -721,7 +725,7 @@ function vInfo() {
       <div class="small muted" style="margin-bottom:10px">일정·티켓·서류는 이 아이폰 안에만 저장돼요. 서버로 올라가지 않아요.</div>
       <label class="btn btn-p btn-sm btn-w" style="margin-bottom:8px">${ic("file", 16)}묶음 파일 불러오기 (.json)<input type="file" hidden data-in="bundle"></label>
       <div class="row2"><button class="btn btn-l btn-sm" data-act="export">${ic("copy", 16)}일정 복사</button><button class="btn btn-l btn-sm" data-act="import">붙여넣어 복원</button></div></section>
-    <p class="tiny muted">날씨 Open-Meteo · 환율 유럽중앙은행/ExchangeRate-API · 주변 OpenStreetMap · 이동시간 OSRM(FOSSGIS). 대중교통 시간은 추정치이니 실제 시간은 구글 지도나 NS 앱에서 확인하세요.<br>앱 버전 2026-12-08f</p>
+    <p class="tiny muted">날씨 Open-Meteo · 환율 유럽중앙은행/ExchangeRate-API · 주변 OpenStreetMap · 이동시간 OSRM(FOSSGIS). 대중교통 시간은 추정치이니 실제 시간은 구글 지도나 NS 앱에서 확인하세요.<br>앱 버전 2026-12-08g</p>
   </div>`;
 }
 
