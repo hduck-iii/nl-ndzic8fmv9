@@ -166,7 +166,9 @@ textarea.inp { height: auto; min-height: 84px; padding: 10px 12px; line-height: 
 .inp:focus { outline: none; border-color: var(--accent); }
 .inp { min-width: 0; }
 .chk { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; align-items: start; width: 100%; text-align: left; padding: 10px 0; border-top: 1px solid var(--line); }
-.chk:first-of-type { border-top: 0; }
+.chk-g { font-size: 13px; font-weight: 800; color: var(--accent); margin: 14px 0 2px; }
+.card-h + .chk-g { margin-top: 2px; }
+.chk-g + .chk { border-top: 0; }
 .chk .box { width: 22px; height: 22px; border-radius: 7px; border: 2px solid var(--line); display: grid; place-items: center; color: #fff; margin-top: 1px; }
 .chk.done .box { background: var(--accent); border-color: var(--accent); }
 .chk.done b { color: var(--sub); text-decoration: line-through; font-weight: 600; }
@@ -404,8 +406,9 @@ async function importBundle(file) {
     for (const c of B.checks || []) {
       if (!c || !c.id || !c.text) continue;
       const old = S.checks.find((x) => x.id === c.id);
-      if (old) Object.assign(old, { text: c.text, note: c.note || "" }); else S.checks.push({ id: c.id, text: c.text, note: c.note || "", done: !!c.done });
+      if (old) Object.assign(old, { text: c.text, note: c.note || "", group: c.group || "" }); else S.checks.push({ id: c.id, text: c.text, note: c.note || "", group: c.group || "", done: !!c.done });
     }
+    if (B.checks) { const order = B.checks.map((c) => c.id); const at = (c) => { const i = order.indexOf(c.id); return i < 0 ? 1e9 : i; }; S.checks.sort((a, b) => at(a) - at(b)); }
     lsSet("nl-checks", S.checks);
     saveItems(); lsSet("nl-docs", S.docs); render();
     toast(`일정 ${ni}개, 파일 ${nf}개를 넣었어요`);
@@ -649,7 +652,7 @@ function vInfo() {
       ${S.docs.length ? `<div class="files">${S.docs.map((d) => `<div class="docrow"><button class="file" data-act="openFile" data-id="${esc(d.id)}"><span class="ficon">${esc((d.name.split(".").pop() || "").toUpperCase().slice(0, 4))}</span><span class="fn">${esc(d.label || d.name)}</span><span class="link">열기</span></button><button class="iconbtn" data-act="docDel" data-id="${esc(d.id)}" aria-label="${esc(d.label || d.name)} 삭제">${ic("x", 18)}</button></div>`).join("")}</div>`
         : `<div class="small muted">여권 사본, 보험 증명서, 영문 처방전을 넣어 두면 공항·약국에서 바로 꺼내 볼 수 있어요.</div>`}</section>
     ${S.checks.length ? `<section class="card"><div class="card-h"><h2>출발 전 체크</h2><span class="tiny muted">${S.checks.filter((c) => c.done).length}/${S.checks.length} 완료</span></div>
-      ${S.checks.map((c) => `<button class="chk ${c.done ? "done" : ""}" data-act="chk" data-id="${esc(c.id)}" aria-pressed="${!!c.done}"><span class="box">${c.done ? ic("check", 14) : ""}</span><span><b>${esc(c.text)}</b>${c.note ? `<br><span class="small muted">${esc(c.note)}</span>` : ""}</span></button>`).join("")}</section>` : ""}
+      ${[...new Set(S.checks.map((c) => c.group || ""))].map((g) => `${g ? `<div class="chk-g">${esc(g)} <span class="tiny muted">${S.checks.filter((c) => (c.group || "") === g && c.done).length}/${S.checks.filter((c) => (c.group || "") === g).length}</span></div>` : ""}${S.checks.filter((c) => (c.group || "") === g).map((c) => `<button class="chk ${c.done ? "done" : ""}" data-act="chk" data-id="${esc(c.id)}" aria-pressed="${!!c.done}"><span class="box">${c.done ? ic("check", 14) : ""}</span><span><b>${esc(c.text)}</b>${c.note ? `<br><span class="small muted">${esc(c.note)}</span>` : ""}</span></button>`).join("")}`).join("")}</section>` : ""}
     <section class="card"><div class="card-h"><h2>긴급 연락처</h2></div>${TELS.map(([l, n]) => `<div class="tel"><span class="small">${esc(l)}</span><a href="tel:${n.replace(/-/g, "")}">${esc(n)}</a></div>`).join("")}</section>
     <section class="card"><div class="card-h"><h2>알아두면 좋은 것</h2></div>${TIPS.map(([h, b]) => `<div class="tip"><b>${esc(h)}</b><span class="small muted">${esc(b)}</span></div>`).join("")}</section>
     <section class="card"><div class="card-h"><h2>더 많은 앱</h2></div><div class="apps">${Object.keys(APPS).filter((k) => !HOME_APPS.includes(k)).map(appBtn).join("")}</div></section>
@@ -657,7 +660,7 @@ function vInfo() {
       <div class="small muted" style="margin-bottom:10px">일정·티켓·서류는 이 아이폰 안에만 저장돼요. 서버로 올라가지 않아요.</div>
       <label class="btn btn-p btn-sm btn-w" style="margin-bottom:8px">${ic("file", 16)}묶음 파일 불러오기 (.json)<input type="file" hidden data-in="bundle"></label>
       <div class="row2"><button class="btn btn-l btn-sm" data-act="export">${ic("copy", 16)}일정 복사</button><button class="btn btn-l btn-sm" data-act="import">붙여넣어 복원</button></div></section>
-    <p class="tiny muted">날씨 Open-Meteo · 환율 유럽중앙은행/ExchangeRate-API · 주변 OpenStreetMap · 이동시간 OSRM(FOSSGIS). 대중교통 시간은 추정치이니 실제 시간은 구글 지도나 NS 앱에서 확인하세요.<br>앱 버전 2026-12-08c</p>
+    <p class="tiny muted">날씨 Open-Meteo · 환율 유럽중앙은행/ExchangeRate-API · 주변 OpenStreetMap · 이동시간 OSRM(FOSSGIS). 대중교통 시간은 추정치이니 실제 시간은 구글 지도나 NS 앱에서 확인하세요.<br>앱 버전 2026-12-08d</p>
   </div>`;
 }
 
